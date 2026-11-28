@@ -34,9 +34,10 @@ from scipy.stats import norm
 CFBD_BASE = "https://api.collegefootballdata.com"
 CBBD_BASE = "https://api.collegebasketballdata.com"
 
-CFB_YEAR = 2026
-CBB_PRIOR_SEASON = 2026
-CBB_CURRENT_SEASON = 2027
+_NOW_ET = datetime.now(ZoneInfo("America/New_York"))
+CFB_YEAR = _NOW_ET.year if _NOW_ET.month >= 8 else _NOW_ET.year - 1
+CBB_CURRENT_SEASON = _NOW_ET.year + 1 if _NOW_ET.month >= 11 else _NOW_ET.year
+CBB_PRIOR_SEASON = CBB_CURRENT_SEASON - 1
 
 
 def api_get(base_url: str, endpoint: str, api_key: str, params: dict | None = None) -> list | dict:
@@ -341,26 +342,32 @@ def attach_cbb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFra
 
 def apply_predictive_power_blend(df: pd.DataFrame, sport: str = "cbb") -> pd.DataFrame:
     """
-    Recompute Power_Rating as a predictive 3-part blend on SRS's points-above-average scale:
-      - CFB (raw EPA/play): 65% Recency-SRS (120d half-life) + 20% Net EPA + 15% Elo
-      - CBB (opponent-adjusted AdjEff): 50% Recency-SRS (60d half-life) + 35% Net AdjEff + 15% Elo
+    Recompute Power_Rating as a predictive 3-part blend on each sport's true points-above-average scale:
+      - CFB (raw EPA/play): 65% Recency-SRS (120d half-life) + 20% Net EPA + 15% Elo (on SRS scale)
+      - CBB (AdjEff): 65% Net AdjEff + 30% Recency-SRS + 5% Elo on true points-per-68-possessions scale
       - Fallback (PPG only): 85% Recency-SRS + 15% Elo
     """
     out = df.copy()
     srs_std = float(out["SRS"].std()) or 1.0
     elo_std = float(out["Elo"].std()) or 1.0
-    elo_pts = ((out["Elo"] - out["Elo"].mean()) / elo_std) * srs_std
 
     eff_unit = str(out["Eff_Unit"].iloc[0]) if ("Eff_Unit" in out.columns and not out.empty) else "PPG"
-    if eff_unit in ("EPA/play", "AdjEff") and "Off_Eff" in out.columns and "Def_Eff" in out.columns:
+    if eff_unit == "AdjEff" and sport == "cbb" and "Off_Eff" in out.columns and "Def_Eff" in out.columns:
+        # True points-per-68-possessions scale so November SRS shrinkage never compresses CBB spreads
+        net_eff_68 = (out["Off_Eff"] - out["Def_Eff"]) * 0.68
+        net_eff_68 = net_eff_68 - net_eff_68.mean()
+        target_std = float(net_eff_68.std()) or 10.5
+        srs_scaled = ((out["SRS"] - out["SRS"].mean()) / srs_std) * target_std
+        elo_scaled = ((out["Elo"] - out["Elo"].mean()) / elo_std) * target_std
+        out["Power_Rating"] = 0.65 * net_eff_68 + 0.30 * srs_scaled + 0.05 * elo_scaled
+    elif eff_unit == "EPA/play" and "Off_Eff" in out.columns and "Def_Eff" in out.columns:
         net_eff = out["Off_Eff"] - out["Def_Eff"]
         eff_std = float(net_eff.std()) or 1.0
         eff_pts = ((net_eff - net_eff.mean()) / eff_std) * srs_std
-        if sport == "cfb":
-            out["Power_Rating"] = 0.65 * out["SRS"] + 0.20 * eff_pts + 0.15 * elo_pts
-        else:
-            out["Power_Rating"] = 0.30 * out["SRS"] + 0.65 * eff_pts + 0.05 * elo_pts
+        elo_pts = ((out["Elo"] - out["Elo"].mean()) / elo_std) * srs_std
+        out["Power_Rating"] = 0.65 * out["SRS"] + 0.20 * eff_pts + 0.15 * elo_pts
     else:
+        elo_pts = ((out["Elo"] - out["Elo"].mean()) / elo_std) * srs_std
         out["Power_Rating"] = 0.85 * out["SRS"] + 0.15 * elo_pts
 
     out["Power_Rating"] = out["Power_Rating"].round(2)
@@ -597,8 +604,108 @@ def rank_conferences(rankings_df: pd.DataFrame, min_teams: int = 3) -> pd.DataFr
     return out
 
 
-def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR, "classification": "fbs", "seasonType": "both"})
+
+def build_top_upcoming_games(
+    raw_games: list,
+    rankings_df: pd.DataFrame,
+    sport: str,
+    window_days: int,
+    limit: int = 15,
+) -> list[dict]:
+    """
+    Score upcoming unplayed games within `window_days` (US/Eastern) by a 0-100
+    Watch_Score combining team quality (both teams' Power Ratings) and closeness
+    of the projected margin, plus flag Upset Watch matchups.
+    """
+    if rankings_df.empty or not raw_games:
+        return []
+
+    now_et = datetime.now(ZoneInfo("America/New_York"))
+    start_dt = pd.Timestamp(now_et.date())
+    end_dt = start_dt + pd.Timedelta(days=window_days)
+
+    rank_lookup = {str(r["Team"]).lower(): r for _, r in rankings_df.iterrows()}
+    hca = 2.5 if sport == "cfb" else 3.0
+    sigma = 13.5 if sport == "cfb" else 11.2
+    p_max = max(float(rankings_df["Power_Rating"].max()), 10.0)
+    p_min = float(rankings_df["Power_Rating"].quantile(0.25))
+
+    upcoming = []
+    for g in raw_games:
+        h_pts = get_any(g, ["homePoints", "home_points", "homeScore"])
+        a_pts = get_any(g, ["awayPoints", "away_points", "awayScore"])
+        if h_pts is not None and a_pts is not None:
+            continue  # already completed
+
+        dt_raw = get_any(g, ["startDate", "start_date", "date"])
+        if not dt_raw:
+            continue
+        try:
+            g_ts = pd.to_datetime(dt_raw, utc=True).tz_convert("America/New_York")
+        except Exception:
+            continue
+        g_day = pd.Timestamp(g_ts.date())
+        if not (start_dt <= g_day <= end_dt):
+            continue
+
+        h_name = str(get_any(g, ["homeTeam", "home_team", "home"], ""))
+        a_name = str(get_any(g, ["awayTeam", "away_team", "away"], ""))
+        hr = rank_lookup.get(h_name.lower())
+        ar = rank_lookup.get(a_name.lower())
+        if hr is None or ar is None:
+            continue
+
+        neutral = bool(get_any(g, ["neutralSite", "neutral_site"], False))
+        proj_margin = (float(hr["Power_Rating"]) - float(ar["Power_Rating"])) + (0.0 if neutral else hca)
+        h_win_prob = float(norm.cdf(proj_margin / sigma))
+        a_win_prob = 1.0 - h_win_prob
+
+        # Quality (0-1) favors matchups where BOTH teams are strong (min + avg)
+        avg_p = 0.5 * (float(hr["Power_Rating"]) + float(ar["Power_Rating"]))
+        min_p = min(float(hr["Power_Rating"]), float(ar["Power_Rating"]))
+        qual_raw = 0.65 * avg_p + 0.35 * min_p
+        qual_norm = float(np.clip((qual_raw - p_min) / max(p_max - p_min, 1.0), 0.0, 1.0))
+
+        # Closeness (0-1) rewards tight projected spreads
+        close_norm = float(np.exp(-abs(proj_margin) / 11.0))
+        watch_score = round((0.68 * qual_norm + 0.32 * close_norm) * 100.0, 1)
+
+        # Tag Marquee vs. Upset Watch
+        h_rk, a_rk = int(hr["Rank"]), int(ar["Rank"])
+        tag = ""
+        if h_rk <= 25 and a_rk <= 25:
+            tag = "Top-25 Clash"
+        elif (a_rk - h_rk >= 10 and a_win_prob >= 0.32) or (h_rk - a_rk >= 10 and h_win_prob >= 0.32):
+            tag = "Upset Watch"
+        elif min(h_rk, a_rk) <= 15 and abs(proj_margin) <= 6.5:
+            tag = "Close Test"
+
+        fav_team = hr["Team"] if proj_margin >= 0 else ar["Team"]
+        upcoming.append(
+            {
+                "date_label": g_ts.strftime("%a %b %d · %I:%M %p ET").replace(" 0", " "),
+                "sort_ts": g_ts.isoformat(),
+                "away_team": str(ar["Team"]),
+                "away_rank": a_rk,
+                "away_rec": str(ar["Record"]),
+                "home_team": str(hr["Team"]),
+                "home_rank": h_rk,
+                "home_rec": str(hr["Record"]),
+                "neutral": neutral,
+                "fav_team": str(fav_team),
+                "proj_margin": round(abs(proj_margin), 1),
+                "home_prob": round(h_win_prob * 100.0, 1),
+                "away_prob": round(a_win_prob * 100.0, 1),
+                "watch_score": watch_score,
+                "tag": tag,
+            }
+        )
+
+    upcoming.sort(key=lambda x: (-x["watch_score"], x["sort_ts"]))
+    return upcoming[:limit]
+
+
+def _parse_cfb_games(raw: list) -> tuple[pd.DataFrame, set[str]]:
     rows = []
     fbs_teams = set()
     for g in raw:
@@ -624,16 +731,50 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "away_score": float(a_pts),
             }
         )
+    return pd.DataFrame(rows), fbs_teams
+
+
+def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    global CFB_YEAR
+    raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR, "classification": "fbs", "seasonType": "both"})
+    cur_df, fbs_teams = _parse_cfb_games(raw)
+    if len(cur_df) < 15:
+        print(f"[info] Only {len(cur_df)} completed {CFB_YEAR} CFB games so far; falling back to {CFB_YEAR - 1}.")
+        CFB_YEAR -= 1
+        raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR, "classification": "fbs", "seasonType": "both"})
+        cur_df, fbs_teams = _parse_cfb_games(raw)
+
+    # Light decaying preseason prior from prior year's FBS SRS (anchors Weeks 1-4, fades by November)
+    prior_srs: dict[str, float] | None = None
+    prior_weight = 0.0
+    try:
+        prior_raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR - 1, "classification": "fbs", "seasonType": "both"})
+        prior_df, _ = _parse_cfb_games(prior_raw)
+        if len(prior_df) >= 100:
+            prior_ranks = compute_power_and_resume_rankings(
+                prior_df, hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, ridge_lambda=1.5, min_games=5
+            )
+            prior_srs = {r["Team"]: 0.50 * r["SRS"] for _, r in prior_ranks.iterrows()}
+            prior_weight = 2.5
+    except Exception as exc:
+        print(f"[warn] CFB prior-season anchor unavailable ({exc}); running without prior.")
+
+    # Dynamic min_games so the table populates cleanly starting Week 1 next season
+    gp_counts = pd.concat([cur_df["home_team"], cur_df["away_team"]]).value_counts()
+    med_gp = int(gp_counts.median()) if not gp_counts.empty else 1
+    dyn_min_games = min(5, max(1, med_gp // 2))
 
     all_ranks = compute_power_and_resume_rankings(
-        pd.DataFrame(rows),
+        cur_df,
         hca_pts=2.5,
         margin_cap=28.0,
         sigma_pts=13.5,
         bench_power=12.0,
         ridge_lambda=1.5,
         recency_half_life_days=120.0,
-        min_games=5,
+        prior_srs=prior_srs,
+        prior_weight=prior_weight,
+        min_games=dyn_min_games,
     )
     fbs_ranks = all_ranks[all_ranks["Team"].isin(fbs_teams)].copy().reset_index(drop=True)
     fbs_ranks["Rank"] = np.arange(1, len(fbs_ranks) + 1)
@@ -643,10 +784,12 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb")
     fbs_ranks = attach_ap_poll(fbs_ranks, fetch_cfb_ap_poll(api_key))
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
-    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3)
+    top_games = build_top_upcoming_games(raw, fbs_ranks, sport="cfb", window_days=7, limit=15)
+    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3), top_games
 
 
-def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+    global CBB_CURRENT_SEASON, CBB_PRIOR_SEASON
     def load_season(season: int) -> pd.DataFrame:
         raw = api_get(CBBD_BASE, "/games", api_key, {"season": season})
         pace_map: dict[int, float] = {}
@@ -692,6 +835,7 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         return pd.DataFrame(rows)
 
     prior_df = load_season(CBB_PRIOR_SEASON)
+    cur_raw_cbb = api_get(CBBD_BASE, "/games", api_key, {"season": CBB_CURRENT_SEASON})
     cur_df = load_season(CBB_CURRENT_SEASON)
 
     prior_ranks = compute_power_and_resume_rankings(
@@ -710,7 +854,13 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
 
     # Exclude non-D1 opponents (Division II / NAIA) before solving SRS & Elo
     cur_d1_df = cur_df[cur_df["home_team"].isin(d1_teams) & cur_df["away_team"].isin(d1_teams)].copy()
-    print(f"CBB D-I filter: kept {len(cur_d1_df):,} / {len(cur_df):,} games (dropped non-D1 opponents).")
+    if len(cur_d1_df) < 15:
+        print(f"[info] Only {len(cur_d1_df)} completed {CBB_CURRENT_SEASON} D-I CBB games; falling back to {CBB_PRIOR_SEASON}.")
+        CBB_CURRENT_SEASON -= 1
+        CBB_PRIOR_SEASON -= 1
+        cur_d1_df = prior_df[prior_df["home_team"].isin(d1_teams) & prior_df["away_team"].isin(d1_teams)].copy()
+        prior_srs = None
+    print(f"CBB D-I filter: kept {len(cur_d1_df):,} games for season {CBB_CURRENT_SEASON}.")
 
     all_ranks = compute_power_and_resume_rankings(
         cur_d1_df,
@@ -720,8 +870,8 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         bench_power=11.0,
         ridge_lambda=0.6,
         prior_srs=prior_srs,
-        prior_weight=3.0,
-        min_games=3,
+        prior_weight=3.0 if prior_srs is not None else 0.0,
+        min_games=min(3, max(1, int(pd.concat([cur_d1_df["home_team"], cur_d1_df["away_team"]]).value_counts().median() // 2) if not cur_d1_df.empty else 1)),
         pace_target=68.0,
         ot_margin_cap=1.5,
     )
@@ -733,10 +883,11 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb")
     d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
-    return d1_ranks, rank_conferences(d1_ranks, min_teams=5)
+    top_games = build_top_upcoming_games(cur_raw_cbb, d1_ranks, sport="cbb", window_days=2, limit=15)
+    return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games
 
 
-def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame, pd.DataFrame, list[dict]]:
     rng = np.random.default_rng(7)
     confs = ["SEC", "Big Ten", "Big 12", "ACC", "Big East"]
     cfb_teams = [(f"CFB Team {i:02d}", confs[i % 4]) for i in range(1, 33)]
@@ -805,22 +956,37 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
     cbb_r = attach_ap_poll(cbb_r, demo_cbb_ap)
     cbb_r = attach_rank_delta(cbb_r, Path("data/cbb_rankings.csv"))
 
-    return cfb_r, rank_conferences(cfb_r, min_teams=3), cbb_r, rank_conferences(cbb_r, min_teams=3)
+    now_iso = datetime.now(ZoneInfo("America/New_York")).isoformat()
+    demo_cfb_raw = [
+        {"startDate": now_iso, "homeTeam": cfb_r.iloc[0]["Team"], "awayTeam": cfb_r.iloc[2]["Team"], "neutralSite": False},
+        {"startDate": now_iso, "homeTeam": cfb_r.iloc[4]["Team"], "awayTeam": cfb_r.iloc[1]["Team"], "neutralSite": False},
+    ]
+    demo_cbb_raw = [
+        {"startDate": now_iso, "homeTeam": cbb_r.iloc[1]["Team"], "awayTeam": cbb_r.iloc[0]["Team"], "neutralSite": True},
+        {"startDate": now_iso, "homeTeam": cbb_r.iloc[12]["Team"], "awayTeam": cbb_r.iloc[3]["Team"], "neutralSite": False},
+    ]
+    cfb_up = build_top_upcoming_games(demo_cfb_raw, cfb_r, sport="cfb", window_days=7, limit=15)
+    cbb_up = build_top_upcoming_games(demo_cbb_raw, cbb_r, sport="cbb", window_days=2, limit=15)
+    return cfb_r, rank_conferences(cfb_r, min_teams=3), cfb_up, cbb_r, rank_conferences(cbb_r, min_teams=3), cbb_up
 
 
 def render_html(
     cfb_df: pd.DataFrame,
     cfb_conf: pd.DataFrame,
+    cfb_up: list[dict],
     cbb_df: pd.DataFrame,
     cbb_conf: pd.DataFrame,
+    cbb_up: list[dict],
     updated_label: str,
 ) -> str:
     payload = {
         "updated": updated_label,
         "cfb": cfb_df.to_dict(orient="records"),
         "cfb_conf": cfb_conf.to_dict(orient="records"),
+        "cfb_up": cfb_up,
         "cbb": cbb_df.to_dict(orient="records"),
         "cbb_conf": cbb_conf.to_dict(orient="records"),
+        "cbb_up": cbb_up,
     }
     data_json = json.dumps(payload, ensure_ascii=False)
 
@@ -883,7 +1049,7 @@ def render_html(
       color: var(--text);
       line-height: 1.5;
     }}
-    .wrap {{ max-width: 1240px; margin: 0 auto; padding: 24px 18px 56px; }}
+    .wrap {{ max-width: 1420px; margin: 0 auto; padding: 24px 16px 56px; }}
     header {{ display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }}
     h1 {{ margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }}
     .sub {{ color: var(--muted); font-size: 0.9rem; margin-top: 4px; }}
@@ -943,9 +1109,9 @@ def render_html(
     }}
     input[type="search"] {{ flex: 1; min-width: 190px; }}
     .table-wrap {{ overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.87rem; }}
-    th, td {{ padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }}
-    th {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 0.82rem; }}
+    th, td {{ padding: 7px 6px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }}
+    th {{ font-size: 0.70rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }}
     td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
     .delta-up {{ color: var(--up); font-weight: 700; font-size: 0.78rem; margin-left: 4px; }}
     .delta-down {{ color: var(--down); font-weight: 700; font-size: 0.78rem; margin-left: 4px; }}
@@ -959,6 +1125,11 @@ def render_html(
     .bar-fill {{ height: 100%; border-radius: 999px; }}
     .chart-row {{ display: grid; grid-template-columns: 215px 1fr 60px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 0.85rem; }}
     .chart-label {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
+    .game-list {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }}
+    .game-card {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }}
+    .game-top {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }}
+    .game-matchup {{ font-size: 0.96rem; font-weight: 700; margin-bottom: 6px; }}
+    .game-meta {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); }}
     .sim-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }}
     .sim-picker {{ display: flex; flex-direction: column; gap: 6px; }}
     .sim-picker label {{ font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }}
@@ -1005,6 +1176,7 @@ def render_html(
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="cfb">Football (FBS)</button>
       <button class="tab-btn" data-tab="cbb">Basketball (D-I)</button>
+      <button class="tab-btn" data-tab="games">Top Games</button>
       <button class="tab-btn" data-tab="conf">Conference Rankings</button>
       <button class="tab-btn" data-tab="sim">Matchup Simulator</button>
     </div>
@@ -1012,7 +1184,7 @@ def render_html(
     <section id="panel-cfb" class="panel active">
       <div id="headlines-cfb" class="headlines"></div>
       <div class="card">
-        <h3 style="margin-top:0;">2026 College Football Top 25</h3>
+        <h3 style="margin-top:0;">{CFB_YEAR} College Football Top 25</h3>
         <div id="chart-cfb"></div>
       </div>
       <div class="card">
@@ -1045,7 +1217,7 @@ def render_html(
     <section id="panel-cbb" class="panel">
       <div id="headlines-cbb" class="headlines"></div>
       <div class="card">
-        <h3 style="margin-top:0;">2026–27 Men's College Basketball Top 25</h3>
+        <h3 style="margin-top:0;">{CBB_CURRENT_SEASON - 1}–{str(CBB_CURRENT_SEASON)[-2:]} Men's College Basketball Top 25</h3>
         <div id="chart-cbb"></div>
       </div>
       <div class="card">
@@ -1072,6 +1244,17 @@ def render_html(
           <select id="limit-cbb"><option value="25">Top 25</option><option value="68">Top 68 (Tourney Field)</option><option value="999">All Teams</option></select>
         </div>
         <div class="table-wrap"><table id="table-cbb"></table></div>
+      </div>
+    </section>
+
+    <section id="panel-games" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">Top Upcoming College Football Games (Next 7 Days)</h3>
+        <div id="games-cfb"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Top Upcoming College Basketball Games (Next 48 Hours)</h3>
+        <div id="games-cbb"></div>
       </div>
     </section>
 
@@ -1192,10 +1375,20 @@ def render_html(
         if (v > 0) return `<span class="delta-up">${{lbl}}</span>`;
         return `<span class="delta-down">${{lbl}}</span>`;
       }};
+      const shortConf = c => ({{
+        "FBS Independents": "Ind.",
+        "Conference USA": "C-USA",
+        "Mountain West": "MWC",
+        "Mid-American": "MAC",
+        "American Athletic": "AAC",
+        "Missouri Valley": "MVC",
+        "Atlantic 10": "A-10",
+      }}[c] || c);
       const head = `<thead><tr>
-        <th>Power</th><th>Resume</th><th>AP Poll</th><th>vs. AP</th><th>Team</th><th>Championship Shot</th><th class="num">Title %</th>
-        <th>Conf</th><th>Record</th><th class="num">Power Rtg</th><th class="num">SOS</th>
-        <th class="num">Off (${{effLabel}})</th><th class="num">Def (${{effLabel}})</th><th class="num">Elo</th>
+        <th title="Power Rank">Rk</th><th title="Resume Rank (Strength of Record)">Res</th><th title="AP Top 25 Poll">AP</th><th title="Model vs. AP Poll">vs AP</th>
+        <th>Team</th><th title="Championship Contender Tier">Tier</th><th class="num" title="Simulated Title Odds">Title %</th>
+        <th>Conf</th><th>Rec</th><th class="num" title="Composite Power Rating">Pwr</th><th class="num" title="Strength of Schedule">SOS</th>
+        <th class="num" title="Offense (${{effLabel}})">Off</th><th class="num" title="Defense (${{effLabel}})">Def</th><th class="num">Elo</th>
       </tr></thead>`;
       const body = filtered.map(r => `<tr>
         <td><strong>#${{r.Rank}}</strong>${{deltaHtml(r.Rank_Delta_Label)}}</td>
@@ -1205,7 +1398,7 @@ def render_html(
         <td><strong>${{r.Team}}</strong></td>
         <td>${{tierHtml(r.Contender_Tier)}}</td>
         <td class="num"><strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></td>
-        <td style="color:var(--muted)">${{r.Conf}}</td>
+        <td style="color:var(--muted)" title="${{r.Conf}}">${{shortConf(r.Conf)}}</td>
         <td>${{r.Record}}</td>
         <td class="num"><strong>${{fmtSigned(r.Power_Rating)}}</strong></td>
         <td class="num">${{fmtSigned(r.SOS)}}</td>
@@ -1352,6 +1545,37 @@ def render_html(
       document.getElementById(`conf-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
       document.getElementById(`limit-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
     }});
+    function renderTopGames(containerId, games, emptyMsg) {{
+      const el = document.getElementById(containerId);
+      if (!games || !games.length) {{
+        el.innerHTML = `<div style="color:var(--muted);font-size:0.9rem;">${{emptyMsg}}</div>`;
+        return;
+      }}
+      el.innerHTML = `<div class="game-list">` + games.map(g => {{
+        const tagBadge = g.tag === "Top-25 Clash"
+          ? `<span class="tier-fav">Top-25 Clash</span>`
+          : (g.tag === "Upset Watch" ? `<span class="tier-true">Upset Watch</span>` : (g.tag ? `<span class="tier-dark">${{g.tag}}</span>` : ""));
+        const sep = g.neutral ? "vs." : "@";
+        return `<div class="game-card">
+          <div class="game-top">
+            <span>${{g.date_label}}</span>
+            <span>${{tagBadge}} <span class="pill">Watch ${{g.watch_score}}</span></span>
+          </div>
+          <div class="game-matchup">#${{g.away_rank}} ${{g.away_team}} <span style="color:var(--muted);font-weight:400;">(${{g.away_rec}})</span> ${{sep}} #${{g.home_rank}} ${{g.home_team}} <span style="color:var(--muted);font-weight:400;">(${{g.home_rec}})</span></div>
+          <div class="prob-bar" style="height:20px;margin:6px 0 6px;font-size:0.74rem;">
+            <div class="prob-seg" style="width:${{g.away_prob}}%;background:var(--cbb);">${{g.away_prob.toFixed(0)}}%</div>
+            <div class="prob-seg" style="width:${{g.home_prob}}%;background:var(--cfb);">${{g.home_prob.toFixed(0)}}%</div>
+          </div>
+          <div class="game-meta">
+            <span>Proj: <strong>${{g.fav_team}} -${{g.proj_margin}}</strong></span>
+            <span>${{g.neutral ? "Neutral Site" : "Home: " + g.home_team}}</span>
+          </div>
+        </div>`;
+      }}).join("") + `</div>`;
+    }}
+
+    renderTopGames("games-cfb", DATA.cfb_up, "No upcoming FBS games in the next 7 days.");
+    renderTopGames("games-cbb", DATA.cbb_up, "No upcoming D-I basketball games in the next 48 hours.");
     renderConfTable("table-cfb-conf", DATA.cfb_conf);
     renderConfTable("table-cbb-conf", DATA.cbb_conf);
 
@@ -1384,19 +1608,19 @@ def main() -> None:
     updated_label = now_et.strftime("%b %d, %Y at %I:%M %p ET")
 
     if args.demo:
-        cfb_df, cfb_conf, cbb_df, cbb_conf = make_demo_data()
+        cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up = make_demo_data()
     else:
         api_key = os.environ.get("CBBD_API_KEY") or os.environ.get("CFBD_API_KEY")
         if not api_key:
             raise ValueError("Set the CBBD_API_KEY environment variable (or GitHub Actions secret).")
-        cfb_df, cfb_conf = fetch_cfb_rankings(api_key)
-        cbb_df, cbb_conf = fetch_cbb_rankings(api_key)
+        cfb_df, cfb_conf, cfb_up = fetch_cfb_rankings(api_key)
+        cbb_df, cbb_conf, cbb_up = fetch_cbb_rankings(api_key)
 
     Path("data").mkdir(exist_ok=True)
     cfb_df.to_csv("data/cfb_rankings.csv", index=False)
     cbb_df.to_csv("data/cbb_rankings.csv", index=False)
 
-    html = render_html(cfb_df, cfb_conf, cbb_df, cbb_conf, updated_label)
+    html = render_html(cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up, updated_label)
     Path(args.out).write_text(html, encoding="utf-8")
     print(f"Wrote {args.out} ({len(cfb_df)} CFB teams, {len(cbb_df)} CBB teams) — {updated_label}")
 
