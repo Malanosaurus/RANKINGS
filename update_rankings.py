@@ -339,13 +339,12 @@ def attach_cbb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFra
 
 
 
-def apply_predictive_power_blend(df: pd.DataFrame) -> pd.DataFrame:
+def apply_predictive_power_blend(df: pd.DataFrame, sport: str = "cbb") -> pd.DataFrame:
     """
     Recompute Power_Rating as a predictive 3-part blend on SRS's points-above-average scale:
-      - When advanced efficiency is available (EPA/play for CFB, AdjEff for CBB):
-            50% Recency-Weighted SRS + 35% Net Efficiency (Off - Def) + 15% Elo
-      - Fallback (PPG only):
-            85% Recency-Weighted SRS + 15% Elo
+      - CFB (raw EPA/play): 65% Recency-SRS (120d half-life) + 20% Net EPA + 15% Elo
+      - CBB (opponent-adjusted AdjEff): 50% Recency-SRS (60d half-life) + 35% Net AdjEff + 15% Elo
+      - Fallback (PPG only): 85% Recency-SRS + 15% Elo
     """
     out = df.copy()
     srs_std = float(out["SRS"].std()) or 1.0
@@ -357,7 +356,10 @@ def apply_predictive_power_blend(df: pd.DataFrame) -> pd.DataFrame:
         net_eff = out["Off_Eff"] - out["Def_Eff"]
         eff_std = float(net_eff.std()) or 1.0
         eff_pts = ((net_eff - net_eff.mean()) / eff_std) * srs_std
-        out["Power_Rating"] = 0.50 * out["SRS"] + 0.35 * eff_pts + 0.15 * elo_pts
+        if sport == "cfb":
+            out["Power_Rating"] = 0.65 * out["SRS"] + 0.20 * eff_pts + 0.15 * elo_pts
+        else:
+            out["Power_Rating"] = 0.30 * out["SRS"] + 0.65 * eff_pts + 0.05 * elo_pts
     else:
         out["Power_Rating"] = 0.85 * out["SRS"] + 0.15 * elo_pts
 
@@ -490,6 +492,87 @@ def attach_championship_contenders(
     return out.drop(columns=["_seed_score"])
 
 
+
+def attach_ap_poll(df: pd.DataFrame, ap_map: dict[str, int]) -> pd.DataFrame:
+    """Attach latest AP Top 25 rank and model disagreement (vs_AP = AP_Rank - Power_Rank)."""
+    out = df.copy()
+    ap_ranks, vs_ap_vals, vs_ap_labels = [], [], []
+    for _, r in out.iterrows():
+        t_key = str(r["Team"]).lower()
+        pwr = int(r["Rank"])
+        ap_r = ap_map.get(t_key)
+        if ap_r is not None:
+            diff = int(ap_r) - pwr
+            ap_ranks.append(int(ap_r))
+            vs_ap_vals.append(diff)
+            vs_ap_labels.append(f"+{diff}" if diff > 0 else (str(diff) if diff < 0 else "0"))
+        else:
+            ap_ranks.append(None)
+            if pwr <= 25:
+                diff = 26 - pwr
+                vs_ap_vals.append(diff)
+                vs_ap_labels.append(f"+{diff}+")
+            else:
+                vs_ap_vals.append(0)
+                vs_ap_labels.append("—")
+    out["AP_Rank"] = ap_ranks
+    out["vs_AP"] = vs_ap_vals
+    out["vs_AP_Label"] = vs_ap_labels
+    return out
+
+
+def fetch_cfb_ap_poll(api_key: str) -> dict[str, int]:
+    """Fetch the latest week's AP Top 25 from CFBD /rankings."""
+    ap_map: dict[str, int] = {}
+    try:
+        data = api_get(CFBD_BASE, "/rankings", api_key, {"year": CFB_YEAR})
+        if not isinstance(data, list) or not data:
+            return ap_map
+        # Sort by week descending and grab the most recent AP Top 25 poll
+        sorted_weeks = sorted(data, key=lambda x: (str(x.get("seasonType", "")), int(x.get("week") or 0)), reverse=True)
+        for wk in sorted_weeks:
+            for poll in (wk.get("polls") or []):
+                pname = str(poll.get("poll") or "").lower()
+                if "ap" in pname:
+                    for entry in (poll.get("ranks") or []):
+                        school = get_any(entry, ["school", "team"])
+                        rk = get_any(entry, ["rank"])
+                        if school and rk is not None:
+                            ap_map[str(school).lower()] = int(rk)
+                    if ap_map:
+                        return ap_map
+    except Exception as exc:
+        print(f"[warn] CFBD AP Poll unavailable ({exc}).")
+    return ap_map
+
+
+def fetch_cbb_ap_poll(api_key: str) -> dict[str, int]:
+    """Fetch the latest AP Top 25 from CBBD /rankings."""
+    ap_map: dict[str, int] = {}
+    try:
+        data = api_get(CBBD_BASE, "/rankings", api_key, {"season": CBB_CURRENT_SEASON})
+        if not isinstance(data, list) or not data:
+            return ap_map
+        # Filter to AP poll entries and keep the latest week/pollDate
+        ap_rows = [r for r in data if "ap" in str(get_any(r, ["pollType", "poll"], "")).lower()]
+        if not ap_rows:
+            return ap_map
+        latest_key = max(
+            (int(get_any(r, ["week"], 0) or 0), str(get_any(r, ["pollDate", "date"], "")))
+            for r in ap_rows
+        )
+        for r in ap_rows:
+            cur_key = (int(get_any(r, ["week"], 0) or 0), str(get_any(r, ["pollDate", "date"], "")))
+            if cur_key == latest_key:
+                team = get_any(r, ["team", "school"])
+                rk = get_any(r, ["ranking", "rank"])
+                if team and rk is not None:
+                    ap_map[str(team).lower()] = int(rk)
+    except Exception as exc:
+        print(f"[warn] CBBD AP Poll unavailable ({exc}).")
+    return ap_map
+
+
 def rank_conferences(rankings_df: pd.DataFrame, min_teams: int = 3) -> pd.DataFrame:
     df = rankings_df.copy()
     df["Conf"] = df["Conf"].replace("", "Independent").fillna("Independent")
@@ -543,14 +626,22 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         )
 
     all_ranks = compute_power_and_resume_rankings(
-        pd.DataFrame(rows), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, ridge_lambda=1.5, min_games=5
+        pd.DataFrame(rows),
+        hca_pts=2.5,
+        margin_cap=28.0,
+        sigma_pts=13.5,
+        bench_power=12.0,
+        ridge_lambda=1.5,
+        recency_half_life_days=120.0,
+        min_games=5,
     )
     fbs_ranks = all_ranks[all_ranks["Team"].isin(fbs_teams)].copy().reset_index(drop=True)
     fbs_ranks["Rank"] = np.arange(1, len(fbs_ranks) + 1)
     fbs_ranks["Resume_Rank"] = fbs_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     fbs_ranks = attach_cfb_advanced_efficiency(fbs_ranks, api_key)
-    fbs_ranks = apply_predictive_power_blend(fbs_ranks)
+    fbs_ranks = apply_predictive_power_blend(fbs_ranks, sport="cfb")
     fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb")
+    fbs_ranks = attach_ap_poll(fbs_ranks, fetch_cfb_ap_poll(api_key))
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3)
 
@@ -617,13 +708,17 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     prior_srs = {r["Team"]: 0.50 * r["SRS"] for _, r in prior_ranks.iterrows()}
     d1_teams = set(prior_ranks["Team"])
 
+    # Exclude non-D1 opponents (Division II / NAIA) before solving SRS & Elo
+    cur_d1_df = cur_df[cur_df["home_team"].isin(d1_teams) & cur_df["away_team"].isin(d1_teams)].copy()
+    print(f"CBB D-I filter: kept {len(cur_d1_df):,} / {len(cur_df):,} games (dropped non-D1 opponents).")
+
     all_ranks = compute_power_and_resume_rankings(
-        cur_df,
+        cur_d1_df,
         hca_pts=3.0,
         margin_cap=22.0,
         sigma_pts=11.2,
         bench_power=11.0,
-        ridge_lambda=2.5,
+        ridge_lambda=0.6,
         prior_srs=prior_srs,
         prior_weight=3.0,
         min_games=3,
@@ -634,8 +729,9 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     d1_ranks["Rank"] = np.arange(1, len(d1_ranks) + 1)
     d1_ranks["Resume_Rank"] = d1_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     d1_ranks = attach_cbb_advanced_efficiency(d1_ranks, api_key)
-    d1_ranks = apply_predictive_power_blend(d1_ranks)
+    d1_ranks = apply_predictive_power_blend(d1_ranks, sport="cbb")
     d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb")
+    d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     return d1_ranks, rank_conferences(d1_ranks, min_teams=5)
 
@@ -672,15 +768,17 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
         return pd.DataFrame(rows)
 
     cfb_r = compute_power_and_resume_rankings(
-        sim_games(cfb_teams, 260, 12.0, 28), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, min_games=3
+        sim_games(cfb_teams, 260, 12.0, 28), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, recency_half_life_days=120.0, min_games=3
     )
     cfb_r["Off_Eff"] = np.round(rng.normal(0.12, 0.14, len(cfb_r)), 3)
     cfb_r["Def_Eff"] = np.round(rng.normal(0.08, 0.12, len(cfb_r)), 3)
     cfb_r["Eff_Unit"] = "EPA/play"
     cfb_r["Off_Rank"] = cfb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
     cfb_r["Def_Rank"] = cfb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
-    cfb_r = apply_predictive_power_blend(cfb_r)
+    cfb_r = apply_predictive_power_blend(cfb_r, sport="cfb")
     cfb_r = attach_championship_contenders(cfb_r, sport="cfb")
+    demo_cfb_ap = {r["Team"].lower(): int(np.clip(r["Rank"] + rng.integers(-6, 7), 1, 25)) for _, r in cfb_r.head(25).iterrows()}
+    cfb_r = attach_ap_poll(cfb_r, demo_cfb_ap)
     cfb_r = attach_rank_delta(cfb_r, Path("data/cfb_rankings.csv"))
 
     cbb_sim = sim_games(cbb_teams, 540, 10.5, 72)
@@ -701,8 +799,10 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
     cbb_r["Eff_Unit"] = "AdjEff"
     cbb_r["Off_Rank"] = cbb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
     cbb_r["Def_Rank"] = cbb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
-    cbb_r = apply_predictive_power_blend(cbb_r)
+    cbb_r = apply_predictive_power_blend(cbb_r, sport="cbb")
     cbb_r = attach_championship_contenders(cbb_r, sport="cbb")
+    demo_cbb_ap = {r["Team"].lower(): int(np.clip(r["Rank"] + rng.integers(-8, 9), 1, 25)) for _, r in cbb_r.head(25).iterrows()}
+    cbb_r = attach_ap_poll(cbb_r, demo_cbb_ap)
     cbb_r = attach_rank_delta(cbb_r, Path("data/cbb_rankings.csv"))
 
     return cfb_r, rank_conferences(cfb_r, min_teams=3), cbb_r, rank_conferences(cbb_r, min_teams=3)
@@ -796,6 +896,11 @@ def render_html(
       color: var(--muted);
     }}
     .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 22px; }}
+    .headlines {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 18px; }}
+    .hl-card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 11px 14px; }}
+    .hl-label {{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }}
+    .hl-val {{ font-size: 0.96rem; font-weight: 700; margin-top: 3px; }}
+    .hl-sub {{ font-size: 0.8rem; color: var(--muted); margin-top: 1px; }}
     .kpi {{
       background: var(--surface);
       border: 1px solid var(--border);
@@ -869,7 +974,7 @@ def render_html(
     <header>
       <div>
         <h1>College Sports Power, Resume &amp; Title Rankings</h1>
-        <div class="sub">50% Recency-SRS + 35% Net Efficiency (EPA / AdjEff) + 15% Elo &middot; Resume Rank &middot; 2,000-Sim Title Odds</div>
+        <div class="sub">Opponent-Adjusted SRS + Net Efficiency + Elo &middot; AP Poll Diff &middot; 2,000-Sim Title Odds</div>
       </div>
       <div class="badge">Last updated: {updated_label}</div>
     </header>
@@ -905,6 +1010,7 @@ def render_html(
     </div>
 
     <section id="panel-cfb" class="panel active">
+      <div id="headlines-cfb" class="headlines"></div>
       <div class="card">
         <h3 style="margin-top:0;">2026 College Football Top 25</h3>
         <div id="chart-cfb"></div>
@@ -916,8 +1022,11 @@ def render_html(
             <option value="power">Sort: Power Rank</option>
             <option value="title">Sort: Title Odds %</option>
             <option value="resume">Sort: Resume Rank (SOR)</option>
+            <option value="ap">Sort: AP Poll Rank</option>
+            <option value="ap_diff">Sort: Most Underrated vs. AP</option>
             <option value="off">Sort: Offense Rank</option>
             <option value="def">Sort: Defense Rank</option>
+            <option value="elo">Sort: Elo Rating</option>
           </select>
           <select id="tier-cfb">
             <option value="">All Tiers</option>
@@ -934,6 +1043,7 @@ def render_html(
     </section>
 
     <section id="panel-cbb" class="panel">
+      <div id="headlines-cbb" class="headlines"></div>
       <div class="card">
         <h3 style="margin-top:0;">2026–27 Men's College Basketball Top 25</h3>
         <div id="chart-cbb"></div>
@@ -945,8 +1055,11 @@ def render_html(
             <option value="power">Sort: Power Rank</option>
             <option value="title">Sort: Title Odds %</option>
             <option value="resume">Sort: Resume Rank (SOR)</option>
+            <option value="ap">Sort: AP Poll Rank</option>
+            <option value="ap_diff">Sort: Most Underrated vs. AP</option>
             <option value="off">Sort: Offense Rank</option>
             <option value="def">Sort: Defense Rank</option>
+            <option value="elo">Sort: Elo Rating</option>
           </select>
           <select id="tier-cbb">
             <option value="">All Tiers</option>
@@ -1056,8 +1169,11 @@ def render_html(
 
       if (sortMode === "title") rows.sort((a, b) => b.Title_Prob - a.Title_Prob || a.Rank - b.Rank);
       else if (sortMode === "resume") rows.sort((a, b) => a.Resume_Rank - b.Resume_Rank || a.Rank - b.Rank);
+      else if (sortMode === "ap") rows.sort((a, b) => (a.AP_Rank || 999) - (b.AP_Rank || 999) || a.Rank - b.Rank);
+      else if (sortMode === "ap_diff") rows.sort((a, b) => (b.vs_AP || -99) - (a.vs_AP || -99) || a.Rank - b.Rank);
       else if (sortMode === "off") rows.sort((a, b) => a.Off_Rank - b.Off_Rank || a.Rank - b.Rank);
       else if (sortMode === "def") rows.sort((a, b) => a.Def_Rank - b.Def_Rank || a.Rank - b.Rank);
+      else if (sortMode === "elo") rows.sort((a, b) => b.Elo - a.Elo || a.Rank - b.Rank);
       else rows.sort((a, b) => a.Rank - b.Rank);
 
       const filtered = rows.filter(r => {{
@@ -1071,14 +1187,21 @@ def render_html(
       const isEpa = effLabel === "EPA/play";
       const fmtEff = v => isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1);
 
+      const vsApHtml = (v, lbl) => {{
+        if (!lbl || lbl === "—" || lbl === "0") return `<span class="delta-flat">${{lbl || "—"}}</span>`;
+        if (v > 0) return `<span class="delta-up">${{lbl}}</span>`;
+        return `<span class="delta-down">${{lbl}}</span>`;
+      }};
       const head = `<thead><tr>
-        <th>Power</th><th>Resume</th><th>Team</th><th>Championship Shot</th><th class="num">Title %</th>
+        <th>Power</th><th>Resume</th><th>AP Poll</th><th>vs. AP</th><th>Team</th><th>Championship Shot</th><th class="num">Title %</th>
         <th>Conf</th><th>Record</th><th class="num">Power Rtg</th><th class="num">SOS</th>
-        <th class="num">Off (${{effLabel}})</th><th class="num">Def (${{effLabel}})</th>
+        <th class="num">Off (${{effLabel}})</th><th class="num">Def (${{effLabel}})</th><th class="num">Elo</th>
       </tr></thead>`;
       const body = filtered.map(r => `<tr>
         <td><strong>#${{r.Rank}}</strong>${{deltaHtml(r.Rank_Delta_Label)}}</td>
         <td><span class="pill">#${{r.Resume_Rank}}</span></td>
+        <td>${{r.AP_Rank ? `<span class="pill">#${{r.AP_Rank}}</span>` : `<span style="color:var(--muted)">UR</span>`}}</td>
+        <td>${{vsApHtml(r.vs_AP, r.vs_AP_Label)}}</td>
         <td><strong>${{r.Team}}</strong></td>
         <td>${{tierHtml(r.Contender_Tier)}}</td>
         <td class="num"><strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></td>
@@ -1088,6 +1211,7 @@ def render_html(
         <td class="num">${{fmtSigned(r.SOS)}}</td>
         <td class="num">${{fmtEff(r.Off_Eff)}} <span style="color:var(--muted)">(#${{r.Off_Rank}})</span></td>
         <td class="num">${{fmtEff(r.Def_Eff)}} <span style="color:var(--muted)">(#${{r.Def_Rank}})</span></td>
+        <td class="num">${{Number(r.Elo).toFixed(1)}}</td>
       </tr>`).join("");
       document.getElementById(`table-${{sport}}`).innerHTML = head + `<tbody>${{body}}</tbody>`;
     }}
@@ -1176,8 +1300,8 @@ def render_html(
           <div class="prob-seg" style="width:${{aProb.toFixed(1)}}%;background:var(--cbb);">${{a.Team}} ${{aProb.toFixed(1)}}%</div>
         </div>
         <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:0.85rem;color:var(--muted);">
-          <span><strong>${{h.Team}}</strong>: ${{tierHtml(h.Contender_Tier)}} (${{h.Title_Prob}}%) &middot; Power #${{h.Rank}} &middot; Off #${{h.Off_Rank}} / Def #${{h.Def_Rank}}</span>
-          <span><strong>${{a.Team}}</strong>: ${{tierHtml(a.Contender_Tier)}} (${{a.Title_Prob}}%) &middot; Power #${{a.Rank}} &middot; Off #${{a.Off_Rank}} / Def #${{a.Def_Rank}}</span>
+          <span><strong>${{h.Team}}</strong>: ${{tierHtml(h.Contender_Tier)}} (${{h.Title_Prob}}%) &middot; Power #${{h.Rank}} &middot; Off #${{h.Off_Rank}} / Def #${{h.Def_Rank}} &middot; Elo ${{Number(h.Elo).toFixed(1)}}</span>
+          <span><strong>${{a.Team}}</strong>: ${{tierHtml(a.Contender_Tier)}} (${{a.Title_Prob}}%) &middot; Power #${{a.Rank}} &middot; Off #${{a.Off_Rank}} / Def #${{a.Def_Rank}} &middot; Elo ${{Number(a.Elo).toFixed(1)}}</span>
         </div>`;
     }}
 
@@ -1190,9 +1314,36 @@ def render_html(
       }});
     }});
 
+    function renderHeadlines(sport) {{
+      const rows = DATA[sport];
+      if (!rows || !rows.length) return;
+      const top50 = rows.slice(0, 50);
+      const riser = [...top50].sort((a, b) => (b.Rank_Delta || 0) - (a.Rank_Delta || 0))[0];
+      const faller = [...top50].sort((a, b) => (a.Rank_Delta || 0) - (b.Rank_Delta || 0))[0];
+      const apPool = rows.filter(r => r.AP_Rank !== null && r.AP_Rank !== undefined);
+      const under = [...rows.slice(0, 25)].sort((a, b) => (b.vs_AP || 0) - (a.vs_AP || 0))[0];
+      const over = apPool.length ? [...apPool].sort((a, b) => (a.vs_AP || 0) - (b.vs_AP || 0))[0] : null;
+
+      const riserVal = riser && riser.Rank_Delta > 0 ? `${{riser.Team}} <span class="delta-up">↑${{riser.Rank_Delta}}</span>` : "No change yet";
+      const riserSub = riser && riser.Rank_Delta > 0 ? `Now #${{riser.Rank}} (${{riser.Record}})` : "Updates after tomorrow's 9 AM run";
+      const fallerVal = faller && faller.Rank_Delta < 0 ? `${{faller.Team}} <span class="delta-down">↓${{Math.abs(faller.Rank_Delta)}}</span>` : "No change yet";
+      const fallerSub = faller && faller.Rank_Delta < 0 ? `Now #${{faller.Rank}} (${{faller.Record}})` : "Updates after tomorrow's 9 AM run";
+      const underVal = under && under.vs_AP > 0 ? `${{under.Team}} <span class="delta-up">${{under.vs_AP_Label}}</span>` : "Aligned with AP";
+      const underSub = under ? `Model #${{under.Rank}} vs. AP ${{under.AP_Rank ? "#" + under.AP_Rank : "UR"}}` : "";
+      const overVal = over && over.vs_AP < 0 ? `${{over.Team}} <span class="delta-down">${{over.vs_AP_Label}}</span>` : "Aligned with AP";
+      const overSub = over ? `Model #${{over.Rank}} vs. AP #${{over.AP_Rank}}` : "No AP Poll loaded";
+
+      document.getElementById(`headlines-${{sport}}`).innerHTML = `
+        <div class="hl-card"><div class="hl-label">Biggest Riser Today</div><div class="hl-val">${{riserVal}}</div><div class="hl-sub">${{riserSub}}</div></div>
+        <div class="hl-card"><div class="hl-label">Biggest Faller Today</div><div class="hl-val">${{fallerVal}}</div><div class="hl-sub">${{fallerSub}}</div></div>
+        <div class="hl-card"><div class="hl-label">Most Underrated vs. AP</div><div class="hl-val">${{underVal}}</div><div class="hl-sub">${{underSub}}</div></div>
+        <div class="hl-card"><div class="hl-label">Most Overrated vs. AP</div><div class="hl-val">${{overVal}}</div><div class="hl-sub">${{overSub}}</div></div>`;
+    }}
+
     ["cfb", "cbb"].forEach(s => {{
       const col = s === "cfb" ? "var(--cfb)" : "var(--cbb)";
       populateConfDropdown(s);
+      renderHeadlines(s);
       renderBarChart(`chart-${{s}}`, DATA[s], col);
       renderTeamTable(s, col);
       document.getElementById(`search-${{s}}`).addEventListener("input", () => renderTeamTable(s, col));
