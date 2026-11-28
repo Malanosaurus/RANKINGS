@@ -2,8 +2,8 @@ name: Daily College Sports Rankings
 
 on:
   schedule:
-    - cron: '0 9 * * *'
-      timezone: 'America/New_York'
+    - cron: '17 14 * * *'   # 9:17 AM EST (daily)
+    - cron: '15 17 * * *'   # 12:15 PM EST (test)
   workflow_dispatch:
 
 permissions:
