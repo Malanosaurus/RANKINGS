@@ -81,6 +81,8 @@ def compute_power_and_resume_rankings(
     prior_srs: dict[str, float] | None = None,
     prior_weight: float = 0.0,
     min_games: int = 1,
+    pace_target: float | None = None,
+    ot_margin_cap: float | None = None,
 ) -> pd.DataFrame:
     """
     Compute:
@@ -144,7 +146,21 @@ def compute_power_and_resume_rankings(
         days_ago = max(0.0, float((max_date - row["game_date"]).days))
         w = 0.5 ** (days_ago / recency_half_life_days) if recency_half_life_days > 0 else 1.0
 
-        adj_m = raw_margin - h_venue
+        srs_raw_m = raw_margin
+        is_ot = int(row.get("is_ot", 0) or 0)
+        if ot_margin_cap is not None and is_ot:
+            # Game was tied after regulation: dampen OT fluke runs in SRS
+            srs_raw_m = float(np.sign(raw_margin) * ot_margin_cap) if raw_margin != 0 else 0.0
+        elif pace_target is not None:
+            g_pace = row.get("game_pace", np.nan)
+            if pd.isna(g_pace) or not g_pace:
+                # Fallback possession estimate from total points (~2.08 pts per 2-team possession)
+                g_pace = float(np.clip((h_pts + a_pts) / 2.08, 54.0, 84.0))
+            else:
+                g_pace = float(np.clip(float(g_pace), 54.0, 84.0))
+            srs_raw_m = raw_margin * (pace_target / g_pace)
+
+        adj_m = srs_raw_m - h_venue
         capped_m = float(np.clip(adj_m, -margin_cap, margin_cap))
 
         xtx[i, i] += w
@@ -319,6 +335,35 @@ def attach_cbb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFra
 
     out["Off_Rank"] = out["Off_Eff"].rank(ascending=False, method="min").astype(int)
     out["Def_Rank"] = out["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    return out
+
+
+
+def apply_predictive_power_blend(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Recompute Power_Rating as a predictive 3-part blend on SRS's points-above-average scale:
+      - When advanced efficiency is available (EPA/play for CFB, AdjEff for CBB):
+            50% Recency-Weighted SRS + 35% Net Efficiency (Off - Def) + 15% Elo
+      - Fallback (PPG only):
+            85% Recency-Weighted SRS + 15% Elo
+    """
+    out = df.copy()
+    srs_std = float(out["SRS"].std()) or 1.0
+    elo_std = float(out["Elo"].std()) or 1.0
+    elo_pts = ((out["Elo"] - out["Elo"].mean()) / elo_std) * srs_std
+
+    eff_unit = str(out["Eff_Unit"].iloc[0]) if ("Eff_Unit" in out.columns and not out.empty) else "PPG"
+    if eff_unit in ("EPA/play", "AdjEff") and "Off_Eff" in out.columns and "Def_Eff" in out.columns:
+        net_eff = out["Off_Eff"] - out["Def_Eff"]
+        eff_std = float(net_eff.std()) or 1.0
+        eff_pts = ((net_eff - net_eff.mean()) / eff_std) * srs_std
+        out["Power_Rating"] = 0.50 * out["SRS"] + 0.35 * eff_pts + 0.15 * elo_pts
+    else:
+        out["Power_Rating"] = 0.85 * out["SRS"] + 0.15 * elo_pts
+
+    out["Power_Rating"] = out["Power_Rating"].round(2)
+    out = out.sort_values("Power_Rating", ascending=False).reset_index(drop=True)
+    out["Rank"] = np.arange(1, len(out) + 1)
     return out
 
 
@@ -504,6 +549,7 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     fbs_ranks["Rank"] = np.arange(1, len(fbs_ranks) + 1)
     fbs_ranks["Resume_Rank"] = fbs_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     fbs_ranks = attach_cfb_advanced_efficiency(fbs_ranks, api_key)
+    fbs_ranks = apply_predictive_power_blend(fbs_ranks)
     fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb")
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3)
@@ -512,12 +558,32 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
 def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     def load_season(season: int) -> pd.DataFrame:
         raw = api_get(CBBD_BASE, "/games", api_key, {"season": season})
+        pace_map: dict[int, float] = {}
+        try:
+            box_raw = api_get(CBBD_BASE, "/games/teams", api_key, {"season": season})
+            for rec in box_raw:
+                gid = get_any(rec, ["gameId", "id"])
+                pc = find_nested_num(rec, {"pace", "possessions"})
+                if gid is not None and pc is not None:
+                    pace_map[int(gid)] = pc
+        except Exception:
+            pass
+
         rows = []
         for g in raw:
             h_pts = get_any(g, ["homePoints", "homeScore"])
             a_pts = get_any(g, ["awayPoints", "awayScore"])
             if h_pts is None or a_pts is None:
                 continue
+            gid = get_any(g, ["id", "gameId"])
+            h_periods = get_any(g, ["homePeriodPoints", "homeLineScores"], [])
+            status_str = str(get_any(g, ["status"], "")).upper()
+            periods_val = get_any(g, ["periods", "period"], 2)
+            is_ot = int(
+                (isinstance(h_periods, list) and len(h_periods) > 2)
+                or (isinstance(periods_val, (int, float)) and periods_val > 2)
+                or ("OT" in status_str)
+            )
             rows.append(
                 {
                     "game_date": pd.to_datetime(get_any(g, ["startDate", "date"])).tz_localize(None),
@@ -528,6 +594,8 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
                     "neutral_site": int(bool(get_any(g, ["neutralSite"], False))),
                     "home_score": float(h_pts),
                     "away_score": float(a_pts),
+                    "is_ot": is_ot,
+                    "game_pace": pace_map.get(int(gid), np.nan) if gid is not None else np.nan,
                 }
             )
         return pd.DataFrame(rows)
@@ -536,7 +604,15 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     cur_df = load_season(CBB_CURRENT_SEASON)
 
     prior_ranks = compute_power_and_resume_rankings(
-        prior_df, hca_pts=3.0, margin_cap=22.0, sigma_pts=11.2, bench_power=11.0, ridge_lambda=2.0, min_games=10
+        prior_df,
+        hca_pts=3.0,
+        margin_cap=22.0,
+        sigma_pts=11.2,
+        bench_power=11.0,
+        ridge_lambda=2.0,
+        min_games=10,
+        pace_target=68.0,
+        ot_margin_cap=1.5,
     )
     prior_srs = {r["Team"]: 0.50 * r["SRS"] for _, r in prior_ranks.iterrows()}
     d1_teams = set(prior_ranks["Team"])
@@ -551,11 +627,14 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         prior_srs=prior_srs,
         prior_weight=3.0,
         min_games=3,
+        pace_target=68.0,
+        ot_margin_cap=1.5,
     )
     d1_ranks = all_ranks[all_ranks["Team"].isin(d1_teams)].copy().reset_index(drop=True)
     d1_ranks["Rank"] = np.arange(1, len(d1_ranks) + 1)
     d1_ranks["Resume_Rank"] = d1_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     d1_ranks = attach_cbb_advanced_efficiency(d1_ranks, api_key)
+    d1_ranks = apply_predictive_power_blend(d1_ranks)
     d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb")
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     return d1_ranks, rank_conferences(d1_ranks, min_teams=5)
@@ -600,17 +679,29 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
     cfb_r["Eff_Unit"] = "EPA/play"
     cfb_r["Off_Rank"] = cfb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
     cfb_r["Def_Rank"] = cfb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    cfb_r = apply_predictive_power_blend(cfb_r)
     cfb_r = attach_championship_contenders(cfb_r, sport="cfb")
     cfb_r = attach_rank_delta(cfb_r, Path("data/cfb_rankings.csv"))
 
+    cbb_sim = sim_games(cbb_teams, 540, 10.5, 72)
+    cbb_sim["is_ot"] = (rng.random(len(cbb_sim)) < 0.06).astype(int)
+    cbb_sim["game_pace"] = rng.normal(68.0, 4.0, len(cbb_sim))
     cbb_r = compute_power_and_resume_rankings(
-        sim_games(cbb_teams, 540, 10.5, 72), hca_pts=3.0, margin_cap=22.0, sigma_pts=11.2, bench_power=11.0, min_games=3
+        cbb_sim,
+        hca_pts=3.0,
+        margin_cap=22.0,
+        sigma_pts=11.2,
+        bench_power=11.0,
+        min_games=3,
+        pace_target=68.0,
+        ot_margin_cap=1.5,
     )
     cbb_r["Off_Eff"] = np.round(rng.normal(109.0, 6.5, len(cbb_r)), 1)
     cbb_r["Def_Eff"] = np.round(rng.normal(101.0, 5.5, len(cbb_r)), 1)
     cbb_r["Eff_Unit"] = "AdjEff"
     cbb_r["Off_Rank"] = cbb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
     cbb_r["Def_Rank"] = cbb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    cbb_r = apply_predictive_power_blend(cbb_r)
     cbb_r = attach_championship_contenders(cbb_r, sport="cbb")
     cbb_r = attach_rank_delta(cbb_r, Path("data/cbb_rankings.csv"))
 
@@ -767,8 +858,6 @@ def render_html(
     .sim-picker {{ display: flex; flex-direction: column; gap: 6px; }}
     .sim-picker label {{ font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }}
     .sim-picker input[type="search"], .sim-picker select {{ width: 100%; min-width: 0; }}
-    .sim-swap-btn {{ border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }}
-    .sim-swap-btn:hover {{ border-color: var(--cfb); }}
     .sim-box {{ background: var(--surface-alt); border-radius: 12px; padding: 16px; }}
     .prob-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin: 12px 0 10px; font-size: 0.82rem; font-weight: 700; color: #fff; }}
     .prob-seg {{ display: flex; align-items: center; justify-content: center; transition: width 0.2s ease; }}
@@ -780,7 +869,7 @@ def render_html(
     <header>
       <div>
         <h1>College Sports Power, Resume &amp; Title Rankings</h1>
-        <div class="sub">Recency-Weighted SRS + Elo &middot; Strength of Record &middot; Off/Def Efficiency &middot; 2,000-Sim Championship Odds</div>
+        <div class="sub">50% Recency-SRS + 35% Net Efficiency (EPA / AdjEff) + 15% Elo &middot; Resume Rank &middot; 2,000-Sim Title Odds</div>
       </div>
       <div class="badge">Last updated: {updated_label}</div>
     </header>
@@ -897,7 +986,6 @@ def render_html(
               <option value="home">Home Team Hosts</option>
               <option value="neutral">Neutral Site</option>
             </select>
-            <button id="sim-swap" type="button" class="sim-swap-btn">Swap Teams</button>
           </div>
         </div>
         <div class="sim-grid">
@@ -1128,19 +1216,6 @@ def render_html(
     document.getElementById("sim-home").addEventListener("change", updateSim);
     document.getElementById("sim-away").addEventListener("change", updateSim);
     document.getElementById("sim-venue").addEventListener("change", updateSim);
-    document.getElementById("sim-swap").addEventListener("click", () => {{
-      const hSel = document.getElementById("sim-home");
-      const aSel = document.getElementById("sim-away");
-      const hVal = hSel.value;
-      const aVal = aSel.value;
-      document.getElementById("sim-home-search").value = "";
-      document.getElementById("sim-away-search").value = "";
-      filterSimSelect("sim-home", "", 0);
-      filterSimSelect("sim-away", "", 1);
-      if (aVal) hSel.value = aVal;
-      if (hVal) aSel.value = hVal;
-      updateSim();
-    }});
     populateSimTeams();
   </script>
 </body>
