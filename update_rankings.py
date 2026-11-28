@@ -1,18 +1,20 @@
 """
-Automated College Football (FBS) & Men's College Basketball (D-I) Power Rankings Builder
-=======================================================================================
-Pulls live completed games from CollegeFootballData (CFBD) and CollegeBasketballData (CBBD)
-using a single free API key, computes Regularized SRS + Margin-Adjusted Elo power rankings
-and conference rankings, and writes a sleek, self-contained interactive `index.html`
-dashboard ready for GitHub Pages.
+Automated College Football (FBS) & Men's College Basketball (D-I) Power & Resume Rankings
+=========================================================================================
+Drop-in upgrade for `update_rankings.py` in your GitHub Pages + 9:00 AM GitHub Actions repo.
+
+Features:
+  1. Recency-weighted SRS (60-day half-life) + daily rank-change arrows (↑ / ↓ / — / NEW).
+  2. Advanced Offense / Defense efficiency ranks (CFBD EPA/play, CBBD Adjusted Efficiency).
+  3. Separate Resume Rank (ESPN-style Strength of Record) + Power vs. Resume sort toggle.
+  4. Championship Contender Tiers (`Title Favorite`, `True Contender`, `Dark Horse`, `Longshot`)
+     powered by 2,000 Monte Carlo bracket simulations (12-Team CFP for football, 64-Team
+     March Madness bracket for basketball) plus two-way Offense/Defense balance checks.
 
 Usage:
-    # Live run (requires CBBD_API_KEY environment variable):
     export CBBD_API_KEY="your-free-key"
-    python update_rankings.py
-
-    # Offline demo run (verifies HTML build without network/key):
-    python update_rankings.py --demo
+    python update_rankings.py          # Live build -> index.html + data/*.csv
+    python update_rankings.py --demo   # Offline test build without API key
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 import requests
+from scipy.stats import norm
 
 CFBD_BASE = "https://api.collegefootballdata.com"
 CBBD_BASE = "https://api.collegebasketballdata.com"
@@ -52,18 +55,40 @@ def get_any(d: dict, keys: list[str], default=None):
     return default
 
 
-def compute_power_rankings(
+def find_nested_num(obj, target_keys: set[str]) -> float | None:
+    if not isinstance(obj, dict):
+        return None
+    for k, v in obj.items():
+        if k.lower() in target_keys and isinstance(v, (int, float)) and not np.isnan(v):
+            return float(v)
+    for v in obj.values():
+        if isinstance(v, dict):
+            found = find_nested_num(v, target_keys)
+            if found is not None:
+                return found
+    return None
+
+
+def compute_power_and_resume_rankings(
     games_df: pd.DataFrame,
     hca_pts: float,
     margin_cap: float,
+    sigma_pts: float,
+    bench_power: float,
     elo_hca: float = 65.0,
     ridge_lambda: float = 2.0,
+    recency_half_life_days: float = 60.0,
     prior_srs: dict[str, float] | None = None,
     prior_weight: float = 0.0,
     min_games: int = 1,
 ) -> pd.DataFrame:
-    """Compute Regularized SRS (65%) + Margin-Adjusted Elo (35%) composite rankings."""
+    """
+    Compute:
+      - Recency-weighted Regularized SRS (65%) + Margin-Adjusted Elo (35%) -> Power_Rating & Rank
+      - Strength of Record / Resume Score (pure wins/losses vs. Top-25 benchmark) -> Resume_Rank
+    """
     df = games_df.sort_values("game_date").reset_index(drop=True).copy()
+    max_date = df["game_date"].max()
     teams = sorted(set(df["home_team"]).union(set(df["away_team"])))
     idx_map = {t: i for i, t in enumerate(teams)}
     n = len(teams)
@@ -74,7 +99,9 @@ def compute_power_rankings(
     wins = {t: 0 for t in teams}
     losses = {t: 0 for t in teams}
     margins = {t: [] for t in teams}
-    opps = {t: [] for t in teams}
+    pts_for = {t: [] for t in teams}
+    pts_against = {t: [] for t in teams}
+    game_log = {t: [] for t in teams}
     confs: dict[str, str] = {}
     elo = {t: 1500.0 + (12.0 * prior_srs.get(t, 0.0) if prior_srs else 0.0) for t in teams}
 
@@ -83,7 +110,9 @@ def compute_power_rankings(
         a = row["away_team"]
         i, j = idx_map[h], idx_map[a]
         neutral = int(row["neutral_site"])
-        raw_margin = float(row["home_score"] - row["away_score"])
+        h_pts = float(row["home_score"])
+        a_pts = float(row["away_score"])
+        raw_margin = h_pts - a_pts
 
         if row.get("home_conf"):
             confs[h] = str(row["home_conf"])
@@ -93,30 +122,42 @@ def compute_power_rankings(
         if raw_margin > 0:
             wins[h] += 1
             losses[a] += 1
+            h_win, a_win = 1.0, 0.0
         elif raw_margin < 0:
             wins[a] += 1
             losses[h] += 1
+            h_win, a_win = 0.0, 1.0
+        else:
+            h_win, a_win = 0.5, 0.5
 
         margins[h].append(raw_margin)
         margins[a].append(-raw_margin)
-        opps[h].append(a)
-        opps[a].append(h)
+        pts_for[h].append(h_pts)
+        pts_against[h].append(a_pts)
+        pts_for[a].append(a_pts)
+        pts_against[a].append(h_pts)
 
-        adj_m = raw_margin - (0.0 if neutral else hca_pts)
+        h_venue = 0.0 if neutral else hca_pts
+        game_log[h].append((a, h_win, h_venue))
+        game_log[a].append((h, a_win, -h_venue))
+
+        days_ago = max(0.0, float((max_date - row["game_date"]).days))
+        w = 0.5 ** (days_ago / recency_half_life_days) if recency_half_life_days > 0 else 1.0
+
+        adj_m = raw_margin - h_venue
         capped_m = float(np.clip(adj_m, -margin_cap, margin_cap))
 
-        xtx[i, i] += 1.0
-        xtx[j, j] += 1.0
-        xtx[i, j] -= 1.0
-        xtx[j, i] -= 1.0
-        xty[i] += capped_m
-        xty[j] -= capped_m
+        xtx[i, i] += w
+        xtx[j, j] += w
+        xtx[i, j] -= w
+        xtx[j, i] -= w
+        xty[i] += w * capped_m
+        xty[j] -= w * capped_m
 
         elo_gap = (elo[h] + (0.0 if neutral else elo_hca)) - elo[a]
         exp_h = 1.0 / (1.0 + 10.0 ** (-elo_gap / 400.0))
-        act_h = 1.0 if raw_margin > 0 else (0.5 if raw_margin == 0 else 0.0)
         mov = np.log(abs(raw_margin) + 1.0) * (2.2 / ((abs(elo_gap) * 0.001) + 2.2))
-        delta = 20.0 * mov * (act_h - exp_h)
+        delta = 20.0 * mov * (h_win - exp_h)
         elo[h] += delta
         elo[a] -= delta
 
@@ -134,8 +175,15 @@ def compute_power_rankings(
         gp = wins[t] + losses[t]
         if gp < min_games:
             continue
-        sos = float(np.mean([srs_map[o] for o in opps[t]])) if opps[t] else 0.0
+        opps = [o for o, _, _ in game_log[t]]
+        sos = float(np.mean([srs_map[o] for o in opps])) if opps else 0.0
         avg_m = float(np.mean(margins[t])) if margins[t] else 0.0
+
+        resume_score = 0.0
+        for opp, won_val, v_adj in game_log[t]:
+            exp_bench_win = float(norm.cdf((bench_power - srs_map[opp] + v_adj) / sigma_pts))
+            resume_score += won_val - exp_bench_win
+
         rows.append(
             {
                 "Team": t,
@@ -145,7 +193,10 @@ def compute_power_rankings(
                 "SRS": srs_map[t],
                 "SOS": sos,
                 "Elo": elo[t],
+                "Resume_Score": resume_score,
                 "Avg_Margin": avg_m,
+                "PPG": float(np.mean(pts_for[t])),
+                "PAPG": float(np.mean(pts_against[t])),
             }
         )
 
@@ -154,14 +205,244 @@ def compute_power_rankings(
     srs_std = out["SRS"].std() or 1.0
     elo_pts = ((out["Elo"] - out["Elo"].mean()) / elo_std) * srs_std
     out["Power_Rating"] = 0.65 * out["SRS"] + 0.35 * elo_pts
+    out["Resume_Rank"] = out["Resume_Score"].rank(ascending=False, method="min").astype(int)
 
     out = out.sort_values("Power_Rating", ascending=False).reset_index(drop=True)
     out.insert(0, "Rank", np.arange(1, len(out) + 1))
 
-    for col in ["Power_Rating", "SRS", "SOS", "Avg_Margin"]:
+    for col in ["Power_Rating", "SRS", "SOS", "Resume_Score", "Avg_Margin", "PPG", "PAPG"]:
         out[col] = out[col].round(2)
     out["Elo"] = out["Elo"].round(1)
     return out
+
+
+def attach_rank_delta(new_df: pd.DataFrame, prev_csv_path: Path) -> pd.DataFrame:
+    df = new_df.copy()
+    if not prev_csv_path.exists():
+        df["Rank_Delta"] = 0
+        df["Rank_Delta_Label"] = "—"
+        return df
+
+    try:
+        prev = pd.read_csv(prev_csv_path)
+        prev_map = {str(r["Team"]): int(r["Rank"]) for _, r in prev.iterrows() if pd.notna(r.get("Rank"))}
+    except Exception:
+        df["Rank_Delta"] = 0
+        df["Rank_Delta_Label"] = "—"
+        return df
+
+    deltas, labels = [], []
+    for _, row in df.iterrows():
+        t = str(row["Team"])
+        cur_r = int(row["Rank"])
+        if t not in prev_map:
+            deltas.append(0)
+            labels.append("NEW")
+        else:
+            d = prev_map[t] - cur_r
+            deltas.append(d)
+            if d > 0:
+                labels.append(f"↑{d}")
+            elif d < 0:
+                labels.append(f"↓{abs(d)}")
+            else:
+                labels.append("—")
+    df["Rank_Delta"] = deltas
+    df["Rank_Delta_Label"] = labels
+    return df
+
+
+def attach_cfb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFrame:
+    out = df.copy()
+    off_map: dict[str, float] = {}
+    def_map: dict[str, float] = {}
+    try:
+        adv = api_get(CFBD_BASE, "/stats/season/advanced", api_key, {"year": CFB_YEAR})
+        for rec in adv:
+            team = get_any(rec, ["team", "school"])
+            if not team:
+                continue
+            off_ppa = find_nested_num(rec.get("offense"), {"ppa"})
+            def_ppa = find_nested_num(rec.get("defense"), {"ppa"})
+            if off_ppa is not None:
+                off_map[str(team).lower()] = off_ppa
+            if def_ppa is not None:
+                def_map[str(team).lower()] = def_ppa
+    except Exception as exc:
+        print(f"[warn] CFBD advanced EPA unavailable ({exc}); falling back to PPG/PAPG.")
+
+    if len(off_map) >= 20:
+        out["Off_Eff"] = out["Team"].str.lower().map(off_map)
+        out["Def_Eff"] = out["Team"].str.lower().map(def_map)
+        out["Eff_Unit"] = "EPA/play"
+        out["Off_Eff"] = out["Off_Eff"].fillna(out["Off_Eff"].median()).round(3)
+        out["Def_Eff"] = out["Def_Eff"].fillna(out["Def_Eff"].median()).round(3)
+    else:
+        out["Off_Eff"] = out["PPG"].round(1)
+        out["Def_Eff"] = out["PAPG"].round(1)
+        out["Eff_Unit"] = "PPG"
+
+    out["Off_Rank"] = out["Off_Eff"].rank(ascending=False, method="min").astype(int)
+    out["Def_Rank"] = out["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    return out
+
+
+def attach_cbb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFrame:
+    out = df.copy()
+    off_map: dict[str, float] = {}
+    def_map: dict[str, float] = {}
+    try:
+        adj = api_get(CBBD_BASE, "/ratings/adjusted", api_key, {"season": CBB_CURRENT_SEASON})
+        for rec in adj:
+            team = get_any(rec, ["team", "school", "teamName"])
+            if not team:
+                continue
+            off_val = find_nested_num(rec, {"offensiverating", "adjoff", "adjo", "offense"})
+            def_val = find_nested_num(rec, {"defensiverating", "adjdef", "adjd", "defense"})
+            if off_val is not None:
+                off_map[str(team).lower()] = off_val
+            if def_val is not None:
+                def_map[str(team).lower()] = def_val
+    except Exception as exc:
+        print(f"[warn] CBBD /ratings/adjusted unavailable ({exc}); falling back to PPG/PAPG.")
+
+    if len(off_map) >= 50:
+        out["Off_Eff"] = out["Team"].str.lower().map(off_map)
+        out["Def_Eff"] = out["Team"].str.lower().map(def_map)
+        out["Eff_Unit"] = "AdjEff"
+        out["Off_Eff"] = out["Off_Eff"].fillna(out["Off_Eff"].median()).round(1)
+        out["Def_Eff"] = out["Def_Eff"].fillna(out["Def_Eff"].median()).round(1)
+    else:
+        out["Off_Eff"] = out["PPG"].round(1)
+        out["Def_Eff"] = out["PAPG"].round(1)
+        out["Eff_Unit"] = "PPG"
+
+    out["Off_Rank"] = out["Off_Eff"].rank(ascending=False, method="min").astype(int)
+    out["Def_Rank"] = out["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    return out
+
+
+def attach_championship_contenders(
+    df: pd.DataFrame,
+    sport: str,
+    n_sims: int = 2000,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """
+    Estimate each team's National Championship probability via Monte Carlo bracket
+    simulation and assign a Championship Contender Tier combining title odds with
+    historical two-way (Offense + Defense) balance thresholds.
+      - CFB: 12-team CFP bracket (seeds 1-4 get first-round byes; seeds 5-8 host R1)
+      - CBB: 64-team March Madness knockout bracket (neutral-site S-curve seeding)
+    """
+    out = df.copy()
+    rng = np.random.default_rng(seed)
+
+    # Seed playoff/tournament field by 50% Power Rank + 50% Resume Rank (committee-style)
+    out["_seed_score"] = 0.5 * out["Rank"] + 0.5 * out["Resume_Rank"]
+    seeded = out.sort_values(["_seed_score", "Rank"]).reset_index(drop=True)
+
+    title_probs: dict[str, float] = {t: 0.0 for t in out["Team"]}
+
+    def sim_game_vec(r_a: np.ndarray, r_b: np.ndarray, sigma: float, hca: float = 0.0) -> np.ndarray:
+        p_a = norm.cdf((r_a - r_b + hca) / sigma)
+        return rng.random(len(r_a)) < p_a
+
+    if sport == "cfb":
+        field = seeded.head(12)
+        if len(field) >= 12:
+            teams = field["Team"].to_numpy()
+            rtgs = field["Power_Rating"].to_numpy()
+            sigma = 13.5
+
+            # Vectorized 12-team CFP bracket across n_sims simulations
+            # First round (higher seed hosts, +2.5 HCA): (8v9), (5v12), (6v11), (7v10)
+            def play_idx(idx_a: np.ndarray, idx_b: np.ndarray, hca: float = 0.0) -> np.ndarray:
+                a_wins = sim_game_vec(rtgs[idx_a], rtgs[idx_b], sigma, hca=hca)
+                return np.where(a_wins, idx_a, idx_b)
+
+            s = [np.full(n_sims, i, dtype=int) for i in range(12)]
+            w_89 = play_idx(s[7], s[8], hca=2.5)
+            w_512 = play_idx(s[4], s[11], hca=2.5)
+            w_611 = play_idx(s[5], s[10], hca=2.5)
+            w_710 = play_idx(s[6], s[9], hca=2.5)
+
+            # Quarterfinals (neutral site): 1 vs 8/9, 4 vs 5/12, 3 vs 6/11, 2 vs 7/10
+            qf1 = play_idx(s[0], w_89)
+            qf2 = play_idx(s[3], w_512)
+            qf3 = play_idx(s[2], w_611)
+            qf4 = play_idx(s[1], w_710)
+
+            # Semifinals & Championship (neutral site)
+            sf1 = play_idx(qf1, qf2)
+            sf2 = play_idx(qf3, qf4)
+            champs = play_idx(sf1, sf2)
+
+            counts = np.bincount(champs, minlength=12)
+            for i in range(12):
+                title_probs[str(teams[i])] = round((counts[i] / n_sims) * 100.0, 1)
+    else:
+        field_size = 64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16)
+        field = seeded.head(field_size)
+        if len(field) == field_size:
+            teams = field["Team"].to_numpy()
+            rtgs = field["Power_Rating"].to_numpy()
+            sigma = 11.2
+
+            # Standard bracket pairing order (1 vs 64, 32 vs 33, ...) so top seeds meet late
+            order = [0]
+            while len(order) < field_size:
+                nxt = []
+                m = len(order) * 2
+                for x in order:
+                    nxt.append(x)
+                    nxt.append(m - 1 - x)
+                order = nxt
+
+            current = np.tile(np.array(order, dtype=int), (n_sims, 1))
+            while current.shape[1] > 1:
+                a_idx = current[:, 0::2]
+                b_idx = current[:, 1::2]
+                p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+                a_wins = rng.random(p_a.shape) < p_a
+                current = np.where(a_wins, a_idx, b_idx)
+
+            champs = current[:, 0]
+            counts = np.bincount(champs, minlength=field_size)
+            for i in range(field_size):
+                title_probs[str(teams[i])] = round((counts[i] / n_sims) * 100.0, 1)
+
+    out["Title_Prob"] = out["Team"].map(title_probs).fillna(0.0).round(1)
+
+    # Historical two-way champion profile + Title_Prob thresholds
+    tiers = []
+    for _, r in out.iterrows():
+        tp = float(r["Title_Prob"])
+        off_r = int(r["Off_Rank"])
+        def_r = int(r["Def_Rank"])
+        if sport == "cfb":
+            balanced = (off_r <= 25) and (def_r <= 30)
+            if tp >= 8.0 and balanced:
+                tiers.append("Title Favorite")
+            elif tp >= 3.0 or (tp >= 1.5 and balanced):
+                tiers.append("True Contender")
+            elif tp >= 0.4 or int(r["Rank"]) <= 16:
+                tiers.append("Dark Horse")
+            else:
+                tiers.append("Longshot")
+        else:
+            balanced = (off_r <= 30) and (def_r <= 40)
+            if tp >= 5.0 and balanced:
+                tiers.append("Title Favorite")
+            elif tp >= 2.0 or (tp >= 1.0 and balanced):
+                tiers.append("True Contender")
+            elif tp >= 0.3 or int(r["Rank"]) <= 25:
+                tiers.append("Dark Horse")
+            else:
+                tiers.append("Longshot")
+
+    out["Contender_Tier"] = tiers
+    return out.drop(columns=["_seed_score"])
 
 
 def rank_conferences(rankings_df: pd.DataFrame, min_teams: int = 3) -> pd.DataFrame:
@@ -179,6 +460,7 @@ def rank_conferences(rankings_df: pd.DataFrame, min_teams: int = 3) -> pd.DataFr
                 "Avg_Power": round(float(grp["Power_Rating"].mean()), 2),
                 "Median_Power": round(float(grp["Power_Rating"].median()), 2),
                 "Top25_Count": int((grp["Rank"] <= 25).sum()),
+                "Title_Odds_Sum": round(float(grp["Title_Prob"].sum()), 1),
                 "Top_Team": f"{top['Team']} (#{int(top['Rank'])})",
             }
         )
@@ -215,9 +497,15 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
             }
         )
 
-    all_ranks = compute_power_rankings(pd.DataFrame(rows), hca_pts=2.5, margin_cap=28.0, ridge_lambda=1.5, min_games=5)
+    all_ranks = compute_power_and_resume_rankings(
+        pd.DataFrame(rows), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, ridge_lambda=1.5, min_games=5
+    )
     fbs_ranks = all_ranks[all_ranks["Team"].isin(fbs_teams)].copy().reset_index(drop=True)
     fbs_ranks["Rank"] = np.arange(1, len(fbs_ranks) + 1)
+    fbs_ranks["Resume_Rank"] = fbs_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
+    fbs_ranks = attach_cfb_advanced_efficiency(fbs_ranks, api_key)
+    fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb")
+    fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3)
 
 
@@ -247,26 +535,39 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     prior_df = load_season(CBB_PRIOR_SEASON)
     cur_df = load_season(CBB_CURRENT_SEASON)
 
-    prior_ranks = compute_power_rankings(prior_df, hca_pts=3.0, margin_cap=22.0, ridge_lambda=2.0, min_games=10)
+    prior_ranks = compute_power_and_resume_rankings(
+        prior_df, hca_pts=3.0, margin_cap=22.0, sigma_pts=11.2, bench_power=11.0, ridge_lambda=2.0, min_games=10
+    )
     prior_srs = {r["Team"]: 0.50 * r["SRS"] for _, r in prior_ranks.iterrows()}
     d1_teams = set(prior_ranks["Team"])
 
-    all_ranks = compute_power_rankings(
-        cur_df, hca_pts=3.0, margin_cap=22.0, ridge_lambda=2.5, prior_srs=prior_srs, prior_weight=3.0, min_games=3
+    all_ranks = compute_power_and_resume_rankings(
+        cur_df,
+        hca_pts=3.0,
+        margin_cap=22.0,
+        sigma_pts=11.2,
+        bench_power=11.0,
+        ridge_lambda=2.5,
+        prior_srs=prior_srs,
+        prior_weight=3.0,
+        min_games=3,
     )
     d1_ranks = all_ranks[all_ranks["Team"].isin(d1_teams)].copy().reset_index(drop=True)
     d1_ranks["Rank"] = np.arange(1, len(d1_ranks) + 1)
+    d1_ranks["Resume_Rank"] = d1_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
+    d1_ranks = attach_cbb_advanced_efficiency(d1_ranks, api_key)
+    d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb")
+    d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     return d1_ranks, rank_conferences(d1_ranks, min_teams=5)
 
 
 def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Generate small synthetic CFB & CBB rankings for offline HTML testing."""
     rng = np.random.default_rng(7)
     confs = ["SEC", "Big Ten", "Big 12", "ACC", "Big East"]
     cfb_teams = [(f"CFB Team {i:02d}", confs[i % 4]) for i in range(1, 33)]
-    cbb_teams = [(f"CBB Team {i:02d}", confs[i % 5]) for i in range(1, 41)]
+    cbb_teams = [(f"CBB Team {i:02d}", confs[i % 5]) for i in range(1, 69)]
 
-    def sim_games(team_list, n_games, spread_sd):
+    def sim_games(team_list, n_games, spread_sd, base_pts):
         strength = {t: rng.normal(0, 11) for t, _ in team_list}
         rows = []
         for g in range(n_games):
@@ -275,11 +576,11 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
             if h == a:
                 continue
             m = strength[h] - strength[a] + 2.8 + rng.normal(0, spread_sd)
-            hs = max(10, int(round(35 + m / 2)))
-            as_ = max(7, int(round(35 - m / 2)))
+            hs = max(10, int(round(base_pts + m / 2)))
+            as_ = max(7, int(round(base_pts - m / 2)))
             rows.append(
                 {
-                    "game_date": pd.Timestamp("2026-10-01") + pd.Timedelta(days=g % 50),
+                    "game_date": pd.Timestamp("2026-10-01") + pd.Timedelta(days=g % 55),
                     "home_team": h,
                     "away_team": a,
                     "home_conf": hc,
@@ -291,8 +592,28 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataF
             )
         return pd.DataFrame(rows)
 
-    cfb_r = compute_power_rankings(sim_games(cfb_teams, 260, 12.0), hca_pts=2.5, margin_cap=28.0, min_games=3)
-    cbb_r = compute_power_rankings(sim_games(cbb_teams, 320, 10.5), hca_pts=3.0, margin_cap=22.0, min_games=3)
+    cfb_r = compute_power_and_resume_rankings(
+        sim_games(cfb_teams, 260, 12.0, 28), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, min_games=3
+    )
+    cfb_r["Off_Eff"] = np.round(rng.normal(0.12, 0.14, len(cfb_r)), 3)
+    cfb_r["Def_Eff"] = np.round(rng.normal(0.08, 0.12, len(cfb_r)), 3)
+    cfb_r["Eff_Unit"] = "EPA/play"
+    cfb_r["Off_Rank"] = cfb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
+    cfb_r["Def_Rank"] = cfb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    cfb_r = attach_championship_contenders(cfb_r, sport="cfb")
+    cfb_r = attach_rank_delta(cfb_r, Path("data/cfb_rankings.csv"))
+
+    cbb_r = compute_power_and_resume_rankings(
+        sim_games(cbb_teams, 540, 10.5, 72), hca_pts=3.0, margin_cap=22.0, sigma_pts=11.2, bench_power=11.0, min_games=3
+    )
+    cbb_r["Off_Eff"] = np.round(rng.normal(109.0, 6.5, len(cbb_r)), 1)
+    cbb_r["Def_Eff"] = np.round(rng.normal(101.0, 5.5, len(cbb_r)), 1)
+    cbb_r["Eff_Unit"] = "AdjEff"
+    cbb_r["Off_Rank"] = cbb_r["Off_Eff"].rank(ascending=False, method="min").astype(int)
+    cbb_r["Def_Rank"] = cbb_r["Def_Eff"].rank(ascending=True, method="min").astype(int)
+    cbb_r = attach_championship_contenders(cbb_r, sport="cbb")
+    cbb_r = attach_rank_delta(cbb_r, Path("data/cbb_rankings.csv"))
+
     return cfb_r, rank_conferences(cfb_r, min_teams=3), cbb_r, rank_conferences(cbb_r, min_teams=3)
 
 
@@ -312,17 +633,17 @@ def render_html(
     }
     data_json = json.dumps(payload, ensure_ascii=False)
 
-    cfb_top = cfb_df.iloc[0] if not cfb_df.empty else {"Team": "—", "Record": "", "Power_Rating": 0}
-    cbb_top = cbb_df.iloc[0] if not cbb_df.empty else {"Team": "—", "Record": "", "Power_Rating": 0}
-    cfb_c1 = cfb_conf.iloc[0] if not cfb_conf.empty else {"Conference": "—", "Avg_Power": 0}
-    cbb_c1 = cbb_conf.iloc[0] if not cbb_conf.empty else {"Conference": "—", "Avg_Power": 0}
+    cfb_fav = cfb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cfb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
+    cbb_fav = cbb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cbb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
+    cfb_contenders = int(cfb_df["Contender_Tier"].isin(["Title Favorite", "True Contender"]).sum())
+    cbb_contenders = int(cbb_df["Contender_Tier"].isin(["Title Favorite", "True Contender"]).sum())
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>College Football &amp; Basketball Power Rankings</title>
+  <title>College Football &amp; Basketball Power, Resume &amp; Championship Rankings</title>
   <style>
     :root {{
       --bg: #f8fafc;
@@ -333,7 +654,14 @@ def render_html(
       --border: #e2e8f0;
       --cfb: #2563eb;
       --cbb: #0d9488;
-      --accent-soft: #eff6ff;
+      --up: #15803d;
+      --down: #b91c1c;
+      --gold-bg: #fef3c7;
+      --gold-ink: #92400e;
+      --green-bg: #dcfce7;
+      --green-ink: #166534;
+      --blue-bg: #dbeafe;
+      --blue-ink: #1e40af;
       --radius: 14px;
     }}
     @media (prefers-color-scheme: dark) {{
@@ -346,7 +674,14 @@ def render_html(
         --border: #263244;
         --cfb: #60a5fa;
         --cbb: #2dd4bf;
-        --accent-soft: #172554;
+        --up: #4ade80;
+        --down: #f87171;
+        --gold-bg: #451a03;
+        --gold-ink: #fcd34d;
+        --green-bg: #052e16;
+        --green-ink: #86efac;
+        --blue-bg: #172554;
+        --blue-ink: #93c5fd;
       }}
     }}
     * {{ box-sizing: border-box; }}
@@ -357,10 +692,10 @@ def render_html(
       color: var(--text);
       line-height: 1.5;
     }}
-    .wrap {{ max-width: 1120px; margin: 0 auto; padding: 24px 18px 56px; }}
+    .wrap {{ max-width: 1240px; margin: 0 auto; padding: 24px 18px 56px; }}
     header {{ display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }}
     h1 {{ margin: 0; font-size: 1.75rem; letter-spacing: -0.02em; }}
-    .sub {{ color: var(--muted); font-size: 0.92rem; margin-top: 4px; }}
+    .sub {{ color: var(--muted); font-size: 0.9rem; margin-top: 4px; }}
     .badge {{
       background: var(--surface);
       border: 1px solid var(--border);
@@ -369,15 +704,15 @@ def render_html(
       font-size: 0.82rem;
       color: var(--muted);
     }}
-    .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 22px; }}
+    .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 22px; }}
     .kpi {{
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 14px 16px;
     }}
-    .kpi-label {{ font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }}
-    .kpi-val {{ font-size: 1.25rem; font-weight: 700; margin-top: 4px; }}
+    .kpi-label {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }}
+    .kpi-val {{ font-size: 1.2rem; font-weight: 700; margin-top: 4px; }}
     .kpi-meta {{ font-size: 0.84rem; color: var(--muted); margin-top: 2px; }}
     .tabs {{ display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }}
     .tab-btn {{
@@ -408,22 +743,29 @@ def render_html(
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px 12px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }}
-    input[type="search"] {{ flex: 1; min-width: 200px; }}
+    input[type="search"] {{ flex: 1; min-width: 190px; }}
     .table-wrap {{ overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; font-size: 0.9rem; }}
-    th, td {{ padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }}
-    th {{ font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); cursor: pointer; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 0.87rem; }}
+    th, td {{ padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }}
+    th {{ font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }}
     td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-    .bar-cell {{ width: 130px; }}
+    .delta-up {{ color: var(--up); font-weight: 700; font-size: 0.78rem; margin-left: 4px; }}
+    .delta-down {{ color: var(--down); font-weight: 700; font-size: 0.78rem; margin-left: 4px; }}
+    .delta-flat {{ color: var(--muted); font-size: 0.76rem; margin-left: 4px; }}
+    .pill {{ display: inline-block; padding: 2px 7px; border-radius: 999px; background: var(--surface-alt); font-size: 0.77rem; font-variant-numeric: tabular-nums; }}
+    .tier-fav {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--gold-bg); color: var(--gold-ink); font-size: 0.76rem; font-weight: 700; }}
+    .tier-true {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--green-bg); color: var(--green-ink); font-size: 0.76rem; font-weight: 700; }}
+    .tier-dark {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--blue-bg); color: var(--blue-ink); font-size: 0.76rem; font-weight: 600; }}
+    .tier-long {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-alt); color: var(--muted); font-size: 0.76rem; }}
     .bar-track {{ background: var(--surface-alt); height: 8px; border-radius: 999px; overflow: hidden; }}
     .bar-fill {{ height: 100%; border-radius: 999px; }}
-    .chart-row {{ display: grid; grid-template-columns: 180px 1fr 54px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 0.86rem; }}
+    .chart-row {{ display: grid; grid-template-columns: 215px 1fr 60px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 0.85rem; }}
     .chart-label {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
     .sim-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }}
     .sim-box {{ background: var(--surface-alt); border-radius: 12px; padding: 16px; }}
-    .prob-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin: 12px 0 8px; font-size: 0.82rem; font-weight: 700; color: #fff; }}
+    .prob-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin: 12px 0 10px; font-size: 0.82rem; font-weight: 700; color: #fff; }}
     .prob-seg {{ display: flex; align-items: center; justify-content: center; transition: width 0.2s ease; }}
     footer {{ margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.82rem; }}
   </style>
@@ -432,32 +774,32 @@ def render_html(
   <div class="wrap">
     <header>
       <div>
-        <h1>College Sports Power Rankings</h1>
-        <div class="sub">Opponent-adjusted Regularized SRS (65%) + Margin-Adjusted Elo (35%) &middot; Updated daily at 9:00 AM ET</div>
+        <h1>College Sports Power, Resume &amp; Title Rankings</h1>
+        <div class="sub">Recency-Weighted SRS + Elo &middot; Strength of Record &middot; Off/Def Efficiency &middot; 2,000-Sim Championship Odds</div>
       </div>
       <div class="badge">Last updated: {updated_label}</div>
     </header>
 
     <div class="kpis">
       <div class="kpi">
-        <div class="kpi-label">#1 College Football (FBS)</div>
-        <div class="kpi-val">{cfb_top['Team']}</div>
-        <div class="kpi-meta">{cfb_top['Record']} &middot; Power {cfb_top['Power_Rating']:+.2f}</div>
+        <div class="kpi-label">CFB Title Favorite (12-Team CFP)</div>
+        <div class="kpi-val">{cfb_fav['Team']}</div>
+        <div class="kpi-meta">{cfb_fav['Record']} &middot; {cfb_fav['Title_Prob']:.1f}% Title Odds</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">#1 College Basketball (D-I)</div>
-        <div class="kpi-val">{cbb_top['Team']}</div>
-        <div class="kpi-meta">{cbb_top['Record']} &middot; Power {cbb_top['Power_Rating']:+.2f}</div>
+        <div class="kpi-label">CFB Real Title Contenders</div>
+        <div class="kpi-val">{cfb_contenders} Teams</div>
+        <div class="kpi-meta">Title Favorites + True Contenders</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Top Football Conference</div>
-        <div class="kpi-val">{cfb_c1['Conference']}</div>
-        <div class="kpi-meta">Avg Power {cfb_c1['Avg_Power']:+.2f}</div>
+        <div class="kpi-label">CBB Title Favorite (64-Team Bracket)</div>
+        <div class="kpi-val">{cbb_fav['Team']}</div>
+        <div class="kpi-meta">{cbb_fav['Record']} &middot; {cbb_fav['Title_Prob']:.1f}% Title Odds</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">Top Basketball Conference</div>
-        <div class="kpi-val">{cbb_c1['Conference']}</div>
-        <div class="kpi-meta">Avg Power {cbb_c1['Avg_Power']:+.2f}</div>
+        <div class="kpi-label">CBB Real Title Contenders</div>
+        <div class="kpi-val">{cbb_contenders} Teams</div>
+        <div class="kpi-meta">Title Favorites + True Contenders</div>
       </div>
     </div>
 
@@ -476,6 +818,20 @@ def render_html(
       <div class="card">
         <div class="controls">
           <input id="search-cfb" type="search" placeholder="Search FBS team..." />
+          <select id="sort-cfb">
+            <option value="power">Sort: Power Rank</option>
+            <option value="title">Sort: Title Odds %</option>
+            <option value="resume">Sort: Resume Rank (SOR)</option>
+            <option value="off">Sort: Offense Rank</option>
+            <option value="def">Sort: Defense Rank</option>
+          </select>
+          <select id="tier-cfb">
+            <option value="">All Tiers</option>
+            <option value="contenders">Real Title Contenders Only</option>
+            <option value="Title Favorite">Title Favorites</option>
+            <option value="True Contender">True Contenders</option>
+            <option value="Dark Horse">Dark Horses</option>
+          </select>
           <select id="conf-cfb"><option value="">All Conferences</option></select>
           <select id="limit-cfb"><option value="25">Top 25</option><option value="50">Top 50</option><option value="999">All Teams</option></select>
         </div>
@@ -491,6 +847,20 @@ def render_html(
       <div class="card">
         <div class="controls">
           <input id="search-cbb" type="search" placeholder="Search D-I team..." />
+          <select id="sort-cbb">
+            <option value="power">Sort: Power Rank</option>
+            <option value="title">Sort: Title Odds %</option>
+            <option value="resume">Sort: Resume Rank (SOR)</option>
+            <option value="off">Sort: Offense Rank</option>
+            <option value="def">Sort: Defense Rank</option>
+          </select>
+          <select id="tier-cbb">
+            <option value="">All Tiers</option>
+            <option value="contenders">Real Title Contenders Only</option>
+            <option value="Title Favorite">Title Favorites</option>
+            <option value="True Contender">True Contenders</option>
+            <option value="Dark Horse">Dark Horses</option>
+          </select>
           <select id="conf-cbb"><option value="">All Conferences</option></select>
           <select id="limit-cbb"><option value="25">Top 25</option><option value="68">Top 68 (Tourney Field)</option><option value="999">All Teams</option></select>
         </div>
@@ -529,7 +899,7 @@ def render_html(
     </section>
 
     <footer>
-      Data powered by CollegeFootballData.com &amp; CollegeBasketballData.com &middot; Built automatically via GitHub Actions
+      Data powered by CollegeFootballData.com &amp; CollegeBasketballData.com &middot; Updated daily at 9:00 AM ET via GitHub Actions
     </footer>
   </div>
 
@@ -543,7 +913,19 @@ def render_html(
       return s * y;
     }}
     function normCdf(z) {{ return 0.5 * (1 + erf(z / Math.SQRT2)); }}
-    function fmtSigned(v) {{ return (v >= 0 ? "+" : "") + Number(v).toFixed(2); }}
+    function fmtSigned(v, d = 2) {{ return (v >= 0 ? "+" : "") + Number(v).toFixed(d); }}
+    function deltaHtml(lbl) {{
+      if (!lbl || lbl === "—") return `<span class="delta-flat">—</span>`;
+      if (lbl.startsWith("↑")) return `<span class="delta-up">${{lbl}}</span>`;
+      if (lbl.startsWith("↓")) return `<span class="delta-down">${{lbl}}</span>`;
+      return `<span class="delta-flat">${{lbl}}</span>`;
+    }}
+    function tierHtml(tier) {{
+      if (tier === "Title Favorite") return `<span class="tier-fav">Title Favorite</span>`;
+      if (tier === "True Contender") return `<span class="tier-true">True Contender</span>`;
+      if (tier === "Dark Horse") return `<span class="tier-dark">Dark Horse</span>`;
+      return `<span class="tier-long">Longshot</span>`;
+    }}
 
     function renderBarChart(containerId, rows, colorVar) {{
       const top = rows.slice(0, 25);
@@ -551,7 +933,7 @@ def render_html(
       document.getElementById(containerId).innerHTML = top.map(r => {{
         const pct = Math.max(2, (Math.max(0, r.Power_Rating) / maxVal) * 100);
         return `<div class="chart-row">
-          <div class="chart-label">#${{r.Rank}} <strong>${{r.Team}}</strong> <span style="color:var(--muted)">(${{r.Record}})</span></div>
+          <div class="chart-label">#${{r.Rank}} <strong>${{r.Team}}</strong> <span style="color:var(--muted)">(${{r.Record}})</span>${{deltaHtml(r.Rank_Delta_Label)}}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${{pct.toFixed(1)}}%;background:${{colorVar}};"></div></div>
           <div style="text-align:right;font-variant-numeric:tabular-nums;">${{fmtSigned(r.Power_Rating)}}</div>
         </div>`;
@@ -559,39 +941,48 @@ def render_html(
     }}
 
     function renderTeamTable(sport, colorVar) {{
-      const rows = DATA[sport];
+      const rows = [...DATA[sport]];
       const q = document.getElementById(`search-${{sport}}`).value.trim().toLowerCase();
+      const sortMode = document.getElementById(`sort-${{sport}}`).value;
+      const tierFilter = document.getElementById(`tier-${{sport}}`).value;
       const conf = document.getElementById(`conf-${{sport}}`).value;
       const limit = parseInt(document.getElementById(`limit-${{sport}}`).value, 10);
 
-      const filtered = rows.filter(r =>
-        (!q || r.Team.toLowerCase().includes(q) || r.Conf.toLowerCase().includes(q)) &&
-        (!conf || r.Conf === conf)
-      ).slice(0, limit);
+      if (sortMode === "title") rows.sort((a, b) => b.Title_Prob - a.Title_Prob || a.Rank - b.Rank);
+      else if (sortMode === "resume") rows.sort((a, b) => a.Resume_Rank - b.Resume_Rank || a.Rank - b.Rank);
+      else if (sortMode === "off") rows.sort((a, b) => a.Off_Rank - b.Off_Rank || a.Rank - b.Rank);
+      else if (sortMode === "def") rows.sort((a, b) => a.Def_Rank - b.Def_Rank || a.Rank - b.Rank);
+      else rows.sort((a, b) => a.Rank - b.Rank);
 
-      const maxP = Math.max(...rows.map(r => r.Power_Rating), 1);
-      const minP = Math.min(...rows.map(r => r.Power_Rating), 0);
+      const filtered = rows.filter(r => {{
+        const matchText = !q || r.Team.toLowerCase().includes(q) || r.Conf.toLowerCase().includes(q);
+        const matchConf = !conf || r.Conf === conf;
+        const matchTier = !tierFilter || (tierFilter === "contenders" ? (r.Contender_Tier === "Title Favorite" || r.Contender_Tier === "True Contender") : r.Contender_Tier === tierFilter);
+        return matchText && matchConf && matchTier;
+      }}).slice(0, limit);
+
+      const effLabel = rows.length ? rows[0].Eff_Unit : "Eff";
+      const isEpa = effLabel === "EPA/play";
+      const fmtEff = v => isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1);
 
       const head = `<thead><tr>
-        <th>Rank</th><th>Team</th><th>Conf</th><th>Record</th>
-        <th class="num">Power</th><th class="bar-cell">Strength</th>
-        <th class="num">SRS</th><th class="num">SOS</th><th class="num">Elo</th><th class="num">Avg Margin</th>
+        <th>Power</th><th>Resume</th><th>Team</th><th>Championship Shot</th><th class="num">Title %</th>
+        <th>Conf</th><th>Record</th><th class="num">Power Rtg</th><th class="num">SOS</th>
+        <th class="num">Off (${{effLabel}})</th><th class="num">Def (${{effLabel}})</th>
       </tr></thead>`;
-      const body = filtered.map(r => {{
-        const pct = ((r.Power_Rating - minP) / (maxP - minP || 1)) * 100;
-        return `<tr>
-          <td><strong>#${{r.Rank}}</strong></td>
-          <td><strong>${{r.Team}}</strong></td>
-          <td style="color:var(--muted)">${{r.Conf}}</td>
-          <td>${{r.Record}}</td>
-          <td class="num"><strong>${{fmtSigned(r.Power_Rating)}}</strong></td>
-          <td class="bar-cell"><div class="bar-track"><div class="bar-fill" style="width:${{pct.toFixed(1)}}%;background:${{colorVar}};"></div></div></td>
-          <td class="num">${{fmtSigned(r.SRS)}}</td>
-          <td class="num">${{fmtSigned(r.SOS)}}</td>
-          <td class="num">${{Number(r.Elo).toFixed(1)}}</td>
-          <td class="num">${{fmtSigned(r.Avg_Margin)}}</td>
-        </tr>`;
-      }}).join("");
+      const body = filtered.map(r => `<tr>
+        <td><strong>#${{r.Rank}}</strong>${{deltaHtml(r.Rank_Delta_Label)}}</td>
+        <td><span class="pill">#${{r.Resume_Rank}}</span></td>
+        <td><strong>${{r.Team}}</strong></td>
+        <td>${{tierHtml(r.Contender_Tier)}}</td>
+        <td class="num"><strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></td>
+        <td style="color:var(--muted)">${{r.Conf}}</td>
+        <td>${{r.Record}}</td>
+        <td class="num"><strong>${{fmtSigned(r.Power_Rating)}}</strong></td>
+        <td class="num">${{fmtSigned(r.SOS)}}</td>
+        <td class="num">${{fmtEff(r.Off_Eff)}} <span style="color:var(--muted)">(#${{r.Off_Rank}})</span></td>
+        <td class="num">${{fmtEff(r.Def_Eff)}} <span style="color:var(--muted)">(#${{r.Def_Rank}})</span></td>
+      </tr>`).join("");
       document.getElementById(`table-${{sport}}`).innerHTML = head + `<tbody>${{body}}</tbody>`;
     }}
 
@@ -599,7 +990,7 @@ def render_html(
       const head = `<thead><tr>
         <th>Rank</th><th>Conference</th><th class="num">Teams</th>
         <th class="num">Avg Power</th><th class="num">Median Power</th>
-        <th class="num">Top 25 Teams</th><th>Top Team</th>
+        <th class="num">Top 25 Teams</th><th class="num">Combined Title %</th><th>Top Team</th>
       </tr></thead>`;
       const body = rows.map(r => `<tr>
         <td><strong>#${{r.Conf_Rank}}</strong></td>
@@ -608,6 +999,7 @@ def render_html(
         <td class="num"><strong>${{fmtSigned(r.Avg_Power)}}</strong></td>
         <td class="num">${{fmtSigned(r.Median_Power)}}</td>
         <td class="num">${{r.Top25_Count}}</td>
+        <td class="num"><strong>${{Number(r.Title_Odds_Sum).toFixed(1)}}%</strong></td>
         <td>${{r.Top_Team}}</td>
       </tr>`).join("");
       document.getElementById(tableId).innerHTML = head + `<tbody>${{body}}</tbody>`;
@@ -657,9 +1049,9 @@ def render_html(
           <div class="prob-seg" style="width:${{hProb.toFixed(1)}}%;background:var(--cfb);">${{h.Team}} ${{hProb.toFixed(1)}}%</div>
           <div class="prob-seg" style="width:${{aProb.toFixed(1)}}%;background:var(--cbb);">${{a.Team}} ${{aProb.toFixed(1)}}%</div>
         </div>
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:0.86rem;color:var(--muted);">
-          <span><strong>${{h.Team}}</strong>: Rank #${{h.Rank}} &middot; Power ${{fmtSigned(h.Power_Rating)}} &middot; SOS ${{fmtSigned(h.SOS)}} &middot; Elo ${{h.Elo}}</span>
-          <span><strong>${{a.Team}}</strong>: Rank #${{a.Rank}} &middot; Power ${{fmtSigned(a.Power_Rating)}} &middot; SOS ${{fmtSigned(a.SOS)}} &middot; Elo ${{a.Elo}}</span>
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:0.85rem;color:var(--muted);">
+          <span><strong>${{h.Team}}</strong>: ${{tierHtml(h.Contender_Tier)}} (${{h.Title_Prob}}%) &middot; Power #${{h.Rank}} &middot; Off #${{h.Off_Rank}} / Def #${{h.Def_Rank}}</span>
+          <span><strong>${{a.Team}}</strong>: ${{tierHtml(a.Contender_Tier)}} (${{a.Title_Prob}}%) &middot; Power #${{a.Rank}} &middot; Off #${{a.Off_Rank}} / Def #${{a.Def_Rank}}</span>
         </div>`;
     }}
 
@@ -678,6 +1070,8 @@ def render_html(
       renderBarChart(`chart-${{s}}`, DATA[s], col);
       renderTeamTable(s, col);
       document.getElementById(`search-${{s}}`).addEventListener("input", () => renderTeamTable(s, col));
+      document.getElementById(`sort-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
+      document.getElementById(`tier-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
       document.getElementById(`conf-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
       document.getElementById(`limit-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
     }});
@@ -696,7 +1090,7 @@ def render_html(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build College Football & Basketball Rankings HTML Dashboard")
+    parser = argparse.ArgumentParser(description="Build College Football & Basketball Power, Resume & Title Rankings Dashboard")
     parser.add_argument("--demo", action="store_true", help="Build demo index.html without calling live APIs")
     parser.add_argument("--out", type=str, default="index.html", help="Output HTML file path")
     args = parser.parse_args()
