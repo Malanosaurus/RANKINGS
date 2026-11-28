@@ -763,7 +763,12 @@ def render_html(
     .bar-fill {{ height: 100%; border-radius: 999px; }}
     .chart-row {{ display: grid; grid-template-columns: 215px 1fr 60px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 0.85rem; }}
     .chart-label {{ overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }}
-    .sim-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }}
+    .sim-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }}
+    .sim-picker {{ display: flex; flex-direction: column; gap: 6px; }}
+    .sim-picker label {{ font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }}
+    .sim-picker input[type="search"], .sim-picker select {{ width: 100%; min-width: 0; }}
+    .sim-swap-btn {{ border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); border-radius: 10px; padding: 8px 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }}
+    .sim-swap-btn:hover {{ border-color: var(--cfb); }}
     .sim-box {{ background: var(--surface-alt); border-radius: 12px; padding: 16px; }}
     .prob-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin: 12px 0 10px; font-size: 0.82rem; font-weight: 700; color: #fff; }}
     .prob-seg {{ display: flex; align-items: center; justify-content: center; transition: width 0.2s ease; }}
@@ -881,18 +886,31 @@ def render_html(
 
     <section id="panel-sim" class="panel">
       <div class="card">
-        <h3 style="margin-top:0;">Head-to-Head Matchup Simulator</h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <h3 style="margin:0;">Head-to-Head Matchup Simulator</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <select id="sim-sport">
+              <option value="cfb">College Football (FBS)</option>
+              <option value="cbb">College Basketball (D-I)</option>
+            </select>
+            <select id="sim-venue">
+              <option value="home">Home Team Hosts</option>
+              <option value="neutral">Neutral Site</option>
+            </select>
+            <button id="sim-swap" type="button" class="sim-swap-btn">Swap Teams</button>
+          </div>
+        </div>
         <div class="sim-grid">
-          <select id="sim-sport">
-            <option value="cfb">College Football (FBS)</option>
-            <option value="cbb">College Basketball (D-I)</option>
-          </select>
-          <select id="sim-home"></select>
-          <select id="sim-away"></select>
-          <select id="sim-venue">
-            <option value="home">Home Team Hosts</option>
-            <option value="neutral">Neutral Site</option>
-          </select>
+          <div class="sim-picker">
+            <label for="sim-home-search">Home Team</label>
+            <input id="sim-home-search" type="search" placeholder="Search home team..." />
+            <select id="sim-home"></select>
+          </div>
+          <div class="sim-picker">
+            <label for="sim-away-search">Away Team</label>
+            <input id="sim-away-search" type="search" placeholder="Search away team..." />
+            <select id="sim-away"></select>
+          </div>
         </div>
         <div id="sim-output" class="sim-box"></div>
       </div>
@@ -1015,15 +1033,35 @@ def render_html(
       }});
     }}
 
-    function populateSimTeams() {{
+    function filterSimSelect(selectId, query, defaultIndex = 0) {{
       const sport = document.getElementById("sim-sport").value;
       const rows = DATA[sport];
-      const hSel = document.getElementById("sim-home");
-      const aSel = document.getElementById("sim-away");
-      const opts = rows.map(r => `<option value="${{r.Team}}">#${{r.Rank}} ${{r.Team}} (${{r.Record}})</option>`).join("");
-      hSel.innerHTML = opts;
-      aSel.innerHTML = opts;
-      if (rows.length > 1) aSel.selectedIndex = 1;
+      const sel = document.getElementById(selectId);
+      const prev = sel.value;
+      const q = (query || "").trim().toLowerCase();
+      const matches = q
+        ? rows.filter(r => r.Team.toLowerCase().includes(q) || r.Conf.toLowerCase().includes(q))
+        : rows;
+
+      if (!matches.length) {{
+        sel.innerHTML = `<option value="">No matching teams</option>`;
+        return;
+      }}
+      sel.innerHTML = matches.map(r => `<option value="${{r.Team}}">#${{r.Rank}} ${{r.Team}} (${{r.Record}})</option>`).join("");
+      if (!q && prev && matches.some(r => r.Team === prev)) {{
+        sel.value = prev;
+      }} else if (!q && matches.length > defaultIndex) {{
+        sel.selectedIndex = defaultIndex;
+      }} else {{
+        sel.selectedIndex = 0;
+      }}
+    }}
+
+    function populateSimTeams() {{
+      document.getElementById("sim-home-search").value = "";
+      document.getElementById("sim-away-search").value = "";
+      filterSimSelect("sim-home", "", 0);
+      filterSimSelect("sim-away", "", 1);
       updateSim();
     }}
 
@@ -1079,9 +1117,30 @@ def render_html(
     renderConfTable("table-cbb-conf", DATA.cbb_conf);
 
     document.getElementById("sim-sport").addEventListener("change", populateSimTeams);
+    document.getElementById("sim-home-search").addEventListener("input", e => {{
+      filterSimSelect("sim-home", e.target.value, 0);
+      updateSim();
+    }});
+    document.getElementById("sim-away-search").addEventListener("input", e => {{
+      filterSimSelect("sim-away", e.target.value, 1);
+      updateSim();
+    }});
     document.getElementById("sim-home").addEventListener("change", updateSim);
     document.getElementById("sim-away").addEventListener("change", updateSim);
     document.getElementById("sim-venue").addEventListener("change", updateSim);
+    document.getElementById("sim-swap").addEventListener("click", () => {{
+      const hSel = document.getElementById("sim-home");
+      const aSel = document.getElementById("sim-away");
+      const hVal = hSel.value;
+      const aVal = aSel.value;
+      document.getElementById("sim-home-search").value = "";
+      document.getElementById("sim-away-search").value = "";
+      filterSimSelect("sim-home", "", 0);
+      filterSimSelect("sim-away", "", 1);
+      if (aVal) hSel.value = aVal;
+      if (hVal) aSel.value = hVal;
+      updateSim();
+    }});
     populateSimTeams();
   </script>
 </body>
