@@ -376,18 +376,243 @@ def apply_predictive_power_blend(df: pd.DataFrame, sport: str = "cbb") -> pd.Dat
     return out
 
 
+def _is_valid_team_name(name: object) -> bool:
+    if name is None:
+        return False
+    s = str(name).strip()
+    return bool(s) and s.upper() not in {"TBD", "TBA", "NONE", "NULL"}
+
+
+def extract_postseason_status(raw_games: list[dict], sport: str) -> dict | None:
+    """
+    Detect live CFP (CFB) or NCAA Tournament (CBB) status from raw API game records.
+    Returns None during the regular season / conference tournaments so projected
+    bracket simulations run normally. Once the actual playoff/tournament field or
+    results appear, returns:
+      {
+        "active": True,
+        "field": set[str],
+        "eliminated": set[str],
+        "alive": set[str],
+        "champion": str | None,
+        "scheduled_games": list[dict],
+      }
+    """
+    if not raw_games:
+        return None
+
+    field: set[str] = set()
+    eliminated: set[str] = set()
+    completed_count = 0
+    champion: str | None = None
+    scheduled_games: list[dict] = []
+
+    for g in raw_games:
+        season_type = str(get_any(g, ["seasonType", "season_type"], "")).strip().lower()
+        notes = str(get_any(g, ["notes", "gameNotes"], "")).strip().lower()
+        tournament = str(get_any(g, ["tournament"], "")).strip().lower()
+        playoff_obj = g.get("playoff") if isinstance(g.get("playoff"), dict) else {}
+
+        is_target_tourney = False
+        is_title_game = False
+
+        if sport == "cfb":
+            if season_type != "postseason" and not playoff_obj:
+                continue
+            comp = str(playoff_obj.get("competition", "")).strip().lower()
+            rnd = str(playoff_obj.get("round", "")).strip().lower()
+            rnd_name = str(playoff_obj.get("roundName", "")).strip().lower()
+            if comp == "cfp":
+                is_target_tourney = True
+            elif (
+                "college football playoff" in notes
+                or "cfp " in notes
+                or notes.startswith("cfp")
+                or ("national championship" in notes and "fcs" not in notes)
+            ):
+                is_target_tourney = True
+            if is_target_tourney and (
+                rnd == "championship"
+                or "national championship" in rnd_name
+                or ("national championship" in notes and "fcs" not in notes)
+            ):
+                is_title_game = True
+        else:
+            # Exclude NIT, CBI, CIT, Crown, and Conference Tournaments
+            non_ncaa = any(
+                tok in tournament or tok in notes
+                for tok in ("national invitation", "cbi", "cit", "crown", "vegas 16", "conference")
+            ) or tournament == "nit" or notes.startswith("nit ") or " nit " in notes or "nit -" in notes
+            if non_ncaa:
+                continue
+            if tournament == "ncaa" or "ncaa tournament" in tournament or "ncaa men" in tournament or "march madness" in tournament:
+                is_target_tourney = True
+            elif season_type == "postseason" and any(
+                kw in notes for kw in ("ncaa", "march madness", "final four", "sweet 16", "elite 8", "national championship")
+            ):
+                is_target_tourney = True
+            if is_target_tourney and ("national championship" in notes or "championship game" in notes):
+                is_title_game = True
+
+        if not is_target_tourney:
+            continue
+
+        home = get_any(g, ["homeTeam", "home_team", "home"])
+        away = get_any(g, ["awayTeam", "away_team", "away"])
+        h_valid = _is_valid_team_name(home)
+        a_valid = _is_valid_team_name(away)
+        h_name = str(home).strip() if h_valid else None
+        a_name = str(away).strip() if a_valid else None
+
+        if h_name:
+            field.add(h_name)
+        if a_name:
+            field.add(a_name)
+
+        h_pts = get_any(g, ["homePoints", "home_points", "homeScore"])
+        a_pts = get_any(g, ["awayPoints", "away_points", "awayScore"])
+        completed = bool(get_any(g, ["completed"], False)) or str(get_any(g, ["status"], "")).lower() in {"final", "completed"}
+        if h_pts is not None and a_pts is not None and h_name and a_name and (completed or float(h_pts) != float(a_pts)):
+            if float(h_pts) != float(a_pts):
+                completed_count += 1
+                winner = h_name if float(h_pts) > float(a_pts) else a_name
+                loser = a_name if float(h_pts) > float(a_pts) else h_name
+                eliminated.add(loser)
+                if is_title_game:
+                    champion = winner
+        elif h_name and a_name:
+            scheduled_games.append(
+                {
+                    "home": h_name,
+                    "away": a_name,
+                    "neutral": bool(get_any(g, ["neutralSite", "neutral_site"], True)),
+                }
+            )
+
+    min_field = 4 if sport == "cfb" else 16
+    if completed_count == 0 and len(field) < min_field:
+        return None
+
+    alive = field - eliminated
+    if champion is None and len(alive) == 1 and completed_count >= (10 if sport == "cfb" else 60):
+        champion = next(iter(alive))
+    if champion is not None:
+        eliminated = field - {champion}
+        alive = {champion}
+
+    return {
+        "active": True,
+        "field": field,
+        "eliminated": eliminated,
+        "alive": alive,
+        "champion": champion,
+        "scheduled_games": scheduled_games,
+    }
+
+
+def _sim_generic_bracket(
+    teams: np.ndarray,
+    rtgs: np.ndarray,
+    sigma: float,
+    n_sims: int,
+    rng: np.random.Generator,
+    scheduled_games: list[dict] | None = None,
+    sport: str = "cfb",
+) -> dict[str, float]:
+    """
+    Simulate remaining single-elimination tournament for any number of surviving teams (>= 2).
+    Uses actual scheduled upcoming playoff matchups first (preserving CFB R1 home advantage),
+    then runs a neutral-site seeded knockout bracket for the remaining advancing teams.
+    """
+    n = len(teams)
+    if n == 0:
+        return {}
+    if n == 1:
+        return {str(teams[0]): 100.0}
+
+    team_to_idx = {str(t): i for i, t in enumerate(teams)}
+    rtg_map = {i: float(rtgs[i]) for i in range(n)}
+
+    # Identify valid scheduled matchups between two currently alive teams
+    active_matchups: list[tuple[int, int, float]] = []
+    paired_indices: set[int] = set()
+    for g in (scheduled_games or []):
+        h, a = g.get("home"), g.get("away")
+        if h in team_to_idx and a in team_to_idx:
+            hi, ai = team_to_idx[h], team_to_idx[a]
+            if hi != ai and hi not in paired_indices and ai not in paired_indices:
+                hca = 2.5 if (sport == "cfb" and not g.get("neutral", True)) else 0.0
+                active_matchups.append((hi, ai, hca))
+                paired_indices.add(hi)
+                paired_indices.add(ai)
+
+    # First, simulate any currently scheduled matchups; unpaired alive teams (byes / already advanced) move on
+    advancing_cols: list[np.ndarray] = []
+    for i in range(n):
+        if i not in paired_indices:
+            advancing_cols.append(np.full(n_sims, i, dtype=int))
+    for hi, ai, hca in active_matchups:
+        p_h = norm.cdf((rtg_map[hi] - rtg_map[ai] + hca) / sigma)
+        h_wins = rng.random(n_sims) < p_h
+        advancing_cols.append(np.where(h_wins, hi, ai))
+
+    if not advancing_cols:
+        return {}
+
+    pool = np.column_stack(advancing_cols)  # shape: (n_sims, k)
+    k = pool.shape[1]
+
+    # If k > 1, play remaining neutral-site knockout rounds (with top-rated byes if k is not a power of 2)
+    while k > 1:
+        # Sort each simulation row by Power_Rating descending so top remaining teams get byes / proper seeding
+        pool_rtgs = rtgs[pool]
+        sort_ord = np.argsort(-pool_rtgs, axis=1)
+        pool = np.take_along_axis(pool, sort_ord, axis=1)
+
+        pow2 = 1
+        while pow2 * 2 <= k:
+            pow2 *= 2
+        if k == pow2:
+            # Standard bracket pairing (1 vs k, 2 vs k-1, ...)
+            half = k // 2
+            a_idx = pool[:, :half]
+            b_idx = pool[:, k - 1 : half - 1 : -1]
+            p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+            a_wins = rng.random(p_a.shape) < p_a
+            pool = np.where(a_wins, a_idx, b_idx)
+        else:
+            # Play-in / partial round: bottom 2*(k - pow2) teams play, top (2*pow2 - k) get byes
+            n_byes = 2 * pow2 - k
+            byes = pool[:, :n_byes]
+            play_teams = pool[:, n_byes:]
+            m = play_teams.shape[1]
+            a_idx = play_teams[:, : m // 2]
+            b_idx = play_teams[:, m - 1 : m // 2 - 1 : -1]
+            p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+            a_wins = rng.random(p_a.shape) < p_a
+            winners = np.where(a_wins, a_idx, b_idx)
+            pool = np.concatenate([byes, winners], axis=1)
+        k = pool.shape[1]
+
+    champs = pool[:, 0]
+    counts = np.bincount(champs, minlength=n)
+    return {str(teams[i]): round((counts[i] / n_sims) * 100.0, 1) for i in range(n)}
+
+
 def attach_championship_contenders(
     df: pd.DataFrame,
     sport: str,
     n_sims: int = 2000,
     seed: int = 42,
+    postseason_status: dict | None = None,
 ) -> pd.DataFrame:
     """
     Estimate each team's National Championship probability via Monte Carlo bracket
     simulation and assign a Championship Contender Tier combining title odds with
     historical two-way (Offense + Defense) balance thresholds.
-      - CFB: 12-team CFP bracket (seeds 1-4 get first-round byes; seeds 5-8 host R1)
-      - CBB: 64-team March Madness knockout bracket (neutral-site S-curve seeding)
+      - Regular season: projects 12-team CFP (CFB) or 64-team March Madness (CBB).
+      - Active postseason: zeros out eliminated & non-qualifying teams and re-simulates
+        remaining title odds solely among teams still alive (or locks 100% on Champion).
     """
     out = df.copy()
     rng = np.random.default_rng(seed)
@@ -397,12 +622,35 @@ def attach_championship_contenders(
     seeded = out.sort_values(["_seed_score", "Rank"]).reset_index(drop=True)
 
     title_probs: dict[str, float] = {t: 0.0 for t in out["Team"]}
+    postseason_active = bool(postseason_status and postseason_status.get("active"))
+    champion_team = postseason_status.get("champion") if postseason_active else None
+    alive_teams: set[str] = set(postseason_status.get("alive", set())) if postseason_active else set()
 
     def sim_game_vec(r_a: np.ndarray, r_b: np.ndarray, sigma: float, hca: float = 0.0) -> np.ndarray:
         p_a = norm.cdf((r_a - r_b + hca) / sigma)
         return rng.random(len(r_a)) < p_a
 
-    if sport == "cfb":
+    if postseason_active:
+        if champion_team and champion_team in title_probs:
+            title_probs[champion_team] = 100.0
+        else:
+            alive_df = seeded[seeded["Team"].isin(alive_teams)].copy().reset_index(drop=True)
+            if len(alive_df) == 1:
+                title_probs[str(alive_df.iloc[0]["Team"])] = 100.0
+            elif len(alive_df) >= 2:
+                sigma = 13.5 if sport == "cfb" else 11.2
+                live_probs = _sim_generic_bracket(
+                    alive_df["Team"].to_numpy(),
+                    alive_df["Power_Rating"].to_numpy(),
+                    sigma=sigma,
+                    n_sims=n_sims,
+                    rng=rng,
+                    scheduled_games=postseason_status.get("scheduled_games"),
+                    sport=sport,
+                )
+                for t, p in live_probs.items():
+                    title_probs[t] = p
+    elif sport == "cfb":
         field = seeded.head(12)
         if len(field) >= 12:
             teams = field["Team"].to_numpy()
@@ -468,19 +716,29 @@ def attach_championship_contenders(
 
     out["Title_Prob"] = out["Team"].map(title_probs).fillna(0.0).round(1)
 
-    # Historical two-way champion profile + Title_Prob thresholds
+    # Historical two-way champion profile + Title_Prob thresholds (with live elimination status)
     tiers = []
     for _, r in out.iterrows():
+        team_name = str(r["Team"])
         tp = float(r["Title_Prob"])
         off_r = int(r["Off_Rank"])
         def_r = int(r["Def_Rank"])
+
+        if postseason_active:
+            if champion_team and team_name == champion_team:
+                tiers.append("Champion")
+                continue
+            if team_name not in alive_teams:
+                tiers.append("Eliminated")
+                continue
+
         if sport == "cfb":
             balanced = (off_r <= 25) and (def_r <= 30)
             if tp >= 8.0 and balanced:
                 tiers.append("Title Favorite")
             elif tp >= 3.0 or (tp >= 1.5 and balanced):
                 tiers.append("True Contender")
-            elif tp >= 0.4 or int(r["Rank"]) <= 16:
+            elif tp >= 0.4 or (not postseason_active and int(r["Rank"]) <= 16):
                 tiers.append("Dark Horse")
             else:
                 tiers.append("Longshot")
@@ -490,7 +748,7 @@ def attach_championship_contenders(
                 tiers.append("Title Favorite")
             elif tp >= 2.0 or (tp >= 1.0 and balanced):
                 tiers.append("True Contender")
-            elif tp >= 0.3 or int(r["Rank"]) <= 25:
+            elif tp >= 0.3 or (not postseason_active and int(r["Rank"]) <= 25):
                 tiers.append("Dark Horse")
             else:
                 tiers.append("Longshot")
@@ -781,7 +1039,10 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     fbs_ranks["Resume_Rank"] = fbs_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     fbs_ranks = attach_cfb_advanced_efficiency(fbs_ranks, api_key)
     fbs_ranks = apply_predictive_power_blend(fbs_ranks, sport="cfb")
-    fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb")
+    cfb_postseason = extract_postseason_status(raw, sport="cfb")
+    if cfb_postseason:
+        print(f"[info] CFB CFP live tracking active: {len(cfb_postseason['alive'])} alive, {len(cfb_postseason['eliminated'])} eliminated.")
+    fbs_ranks = attach_championship_contenders(fbs_ranks, sport="cfb", postseason_status=cfb_postseason)
     fbs_ranks = attach_ap_poll(fbs_ranks, fetch_cfb_ap_poll(api_key))
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     top_games = build_top_upcoming_games(raw, fbs_ranks, sport="cfb", window_days=7, limit=15)
@@ -859,6 +1120,7 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
         CBB_CURRENT_SEASON -= 1
         CBB_PRIOR_SEASON -= 1
         cur_d1_df = prior_df[prior_df["home_team"].isin(d1_teams) & prior_df["away_team"].isin(d1_teams)].copy()
+        cur_raw_cbb = api_get(CBBD_BASE, "/games", api_key, {"season": CBB_CURRENT_SEASON})
         prior_srs = None
     print(f"CBB D-I filter: kept {len(cur_d1_df):,} games for season {CBB_CURRENT_SEASON}.")
 
@@ -880,7 +1142,10 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     d1_ranks["Resume_Rank"] = d1_ranks["Resume_Score"].rank(ascending=False, method="min").astype(int)
     d1_ranks = attach_cbb_advanced_efficiency(d1_ranks, api_key)
     d1_ranks = apply_predictive_power_blend(d1_ranks, sport="cbb")
-    d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb")
+    cbb_postseason = extract_postseason_status(cur_raw_cbb, sport="cbb")
+    if cbb_postseason:
+        print(f"[info] CBB NCAA Tourney live tracking active: {len(cbb_postseason['alive'])} alive, {len(cbb_postseason['eliminated'])} eliminated.")
+    d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb", postseason_status=cbb_postseason)
     d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     top_games = build_top_upcoming_games(cur_raw_cbb, d1_ranks, sport="cbb", window_days=2, limit=15)
@@ -992,8 +1257,8 @@ def render_html(
 
     cfb_fav = cfb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cfb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
     cbb_fav = cbb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cbb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
-    cfb_contenders = int(cfb_df["Contender_Tier"].isin(["Title Favorite", "True Contender"]).sum())
-    cbb_contenders = int(cbb_df["Contender_Tier"].isin(["Title Favorite", "True Contender"]).sum())
+    cfb_contenders = int(cfb_df["Contender_Tier"].isin(["Champion", "Title Favorite", "True Contender"]).sum())
+    cbb_contenders = int(cbb_df["Contender_Tier"].isin(["Champion", "Title Favorite", "True Contender"]).sum())
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1120,7 +1385,9 @@ def render_html(
     .tier-fav {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--gold-bg); color: var(--gold-ink); font-size: 0.76rem; font-weight: 700; }}
     .tier-true {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--green-bg); color: var(--green-ink); font-size: 0.76rem; font-weight: 700; }}
     .tier-dark {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--blue-bg); color: var(--blue-ink); font-size: 0.76rem; font-weight: 600; }}
+    .tier-champ {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef08a; color: #854d0e; border: 1px solid #facc15; font-size: 0.76rem; font-weight: 800; }}
     .tier-long {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--surface-alt); color: var(--muted); font-size: 0.76rem; }}
+    .tier-elim {{ display: inline-block; padding: 2px 8px; border-radius: 999px; background: transparent; color: var(--muted); border: 1px solid var(--border); font-size: 0.74rem; opacity: 0.78; }}
     .bar-track {{ background: var(--surface-alt); height: 8px; border-radius: 999px; overflow: hidden; }}
     .bar-fill {{ height: 100%; border-radius: 999px; }}
     .chart-row {{ display: grid; grid-template-columns: 215px 1fr 60px; align-items: center; gap: 10px; margin-bottom: 7px; font-size: 0.85rem; }}
@@ -1323,9 +1590,11 @@ def render_html(
       return `<span class="delta-flat">${{lbl}}</span>`;
     }}
     function tierHtml(tier) {{
+      if (tier === "Champion") return `<span class="tier-champ">Champion</span>`;
       if (tier === "Title Favorite") return `<span class="tier-fav">Title Favorite</span>`;
       if (tier === "True Contender") return `<span class="tier-true">True Contender</span>`;
       if (tier === "Dark Horse") return `<span class="tier-dark">Dark Horse</span>`;
+      if (tier === "Eliminated") return `<span class="tier-elim">Eliminated</span>`;
       return `<span class="tier-long">Longshot</span>`;
     }}
 
@@ -1362,7 +1631,7 @@ def render_html(
       const filtered = rows.filter(r => {{
         const matchText = !q || r.Team.toLowerCase().includes(q) || r.Conf.toLowerCase().includes(q);
         const matchConf = !conf || r.Conf === conf;
-        const matchTier = !tierFilter || (tierFilter === "contenders" ? (r.Contender_Tier === "Title Favorite" || r.Contender_Tier === "True Contender") : r.Contender_Tier === tierFilter);
+        const matchTier = !tierFilter || (tierFilter === "contenders" ? (r.Contender_Tier === "Champion" || r.Contender_Tier === "Title Favorite" || r.Contender_Tier === "True Contender") : r.Contender_Tier === tierFilter);
         return matchText && matchConf && matchTier;
       }}).slice(0, limit);
 
