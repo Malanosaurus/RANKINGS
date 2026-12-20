@@ -24,6 +24,7 @@ import json
 import os
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -243,6 +244,16 @@ def attach_rank_delta(new_df: pd.DataFrame, prev_csv_path: Path) -> pd.DataFrame
     try:
         prev = pd.read_csv(prev_csv_path)
         prev_map = {str(r["Team"]): int(r["Rank"]) for _, r in prev.iterrows() if pd.notna(r.get("Rank"))}
+        prev_delta_map = {
+            str(r["Team"]): int(r["Rank_Delta"])
+            for _, r in prev.iterrows()
+            if "Rank_Delta" in prev.columns and pd.notna(r.get("Rank_Delta"))
+        }
+        prev_label_map = {
+            str(r["Team"]): str(r["Rank_Delta_Label"])
+            for _, r in prev.iterrows()
+            if "Rank_Delta_Label" in prev.columns and pd.notna(r.get("Rank_Delta_Label"))
+        }
     except Exception:
         df["Rank_Delta"] = 0
         df["Rank_Delta_Label"] = "—"
@@ -264,9 +275,38 @@ def attach_rank_delta(new_df: pd.DataFrame, prev_csv_path: Path) -> pd.DataFrame
                 labels.append(f"↓{abs(d)}")
             else:
                 labels.append("—")
+
+    # If no rankings changed since the last run (e.g., off-day or same-day re-run),
+    # carry forward the most recent movement so Riser/Faller cards stay populated.
+    if not any(d != 0 for d in deltas) and any(v != 0 for v in prev_delta_map.values()):
+        deltas = [prev_delta_map.get(str(r["Team"]), 0) for _, r in df.iterrows()]
+        labels = [prev_label_map.get(str(r["Team"]), "—") for _, r in df.iterrows()]
+
     df["Rank_Delta"] = deltas
     df["Rank_Delta_Label"] = labels
     return df
+
+
+def serialize_completed_games(games_df: pd.DataFrame) -> list[dict]:
+    """Serialize completed games compactly (stored once per game) for team resume views."""
+    if games_df is None or games_df.empty:
+        return []
+    df = games_df.sort_values("game_date", ascending=False)
+    out: list[dict] = []
+    for _, r in df.iterrows():
+        dt = r["game_date"]
+        d_str = dt.strftime("%Y-%m-%d") if pd.notna(dt) else ""
+        out.append(
+            {
+                "d": d_str,
+                "h": str(r["home_team"]),
+                "a": str(r["away_team"]),
+                "hs": int(round(float(r["home_score"]))),
+                "as": int(round(float(r["away_score"]))),
+                "n": int(bool(r.get("neutral_site", 0))),
+            }
+        )
+    return out
 
 
 def attach_cfb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFrame:
@@ -992,7 +1032,7 @@ def _parse_cfb_games(raw: list) -> tuple[pd.DataFrame, set[str]]:
     return pd.DataFrame(rows), fbs_teams
 
 
-def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
     global CFB_YEAR
     raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR, "classification": "fbs", "seasonType": "both"})
     cur_df, fbs_teams = _parse_cfb_games(raw)
@@ -1046,10 +1086,10 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     fbs_ranks = attach_ap_poll(fbs_ranks, fetch_cfb_ap_poll(api_key))
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     top_games = build_top_upcoming_games(raw, fbs_ranks, sport="cfb", window_days=7, limit=15)
-    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3), top_games
+    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3), top_games, serialize_completed_games(cur_df)
 
 
-def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:
+def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
     global CBB_CURRENT_SEASON, CBB_PRIOR_SEASON
     def load_season(season: int) -> pd.DataFrame:
         raw = api_get(CBBD_BASE, "/games", api_key, {"season": season})
@@ -1149,10 +1189,10 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     top_games = build_top_upcoming_games(cur_raw_cbb, d1_ranks, sport="cbb", window_days=2, limit=15)
-    return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games
+    return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games, serialize_completed_games(cur_d1_df)
 
 
-def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFrame, pd.DataFrame, list[dict]]:
+def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict], pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
     rng = np.random.default_rng(7)
     confs = ["SEC", "Big Ten", "Big 12", "ACC", "Big East"]
     cfb_teams = [(f"CFB Team {i:02d}", confs[i % 4]) for i in range(1, 33)]
@@ -1183,8 +1223,9 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFra
             )
         return pd.DataFrame(rows)
 
+    cfb_sim = sim_games(cfb_teams, 260, 12.0, 28)
     cfb_r = compute_power_and_resume_rankings(
-        sim_games(cfb_teams, 260, 12.0, 28), hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, recency_half_life_days=120.0, min_games=3
+        cfb_sim, hca_pts=2.5, margin_cap=28.0, sigma_pts=13.5, bench_power=12.0, recency_half_life_days=120.0, min_games=3
     )
     cfb_r["Off_Eff"] = np.round(rng.normal(0.12, 0.14, len(cfb_r)), 3)
     cfb_r["Def_Eff"] = np.round(rng.normal(0.08, 0.12, len(cfb_r)), 3)
@@ -1232,7 +1273,7 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], pd.DataFra
     ]
     cfb_up = build_top_upcoming_games(demo_cfb_raw, cfb_r, sport="cfb", window_days=7, limit=15)
     cbb_up = build_top_upcoming_games(demo_cbb_raw, cbb_r, sport="cbb", window_days=2, limit=15)
-    return cfb_r, rank_conferences(cfb_r, min_teams=3), cfb_up, cbb_r, rank_conferences(cbb_r, min_teams=3), cbb_up
+    return cfb_r, rank_conferences(cfb_r, min_teams=3), cfb_up, serialize_completed_games(cfb_sim), cbb_r, rank_conferences(cbb_r, min_teams=3), cbb_up, serialize_completed_games(cbb_sim)
 
 
 def render_html(
@@ -1243,22 +1284,30 @@ def render_html(
     cbb_conf: pd.DataFrame,
     cbb_up: list[dict],
     updated_label: str,
+    cfb_games: list[dict] | None = None,
+    cbb_games: list[dict] | None = None,
 ) -> str:
     payload = {
         "updated": updated_label,
         "cfb": cfb_df.to_dict(orient="records"),
         "cfb_conf": cfb_conf.to_dict(orient="records"),
         "cfb_up": cfb_up,
+        "cfb_games": cfb_games or [],
         "cbb": cbb_df.to_dict(orient="records"),
         "cbb_conf": cbb_conf.to_dict(orient="records"),
         "cbb_up": cbb_up,
+        "cbb_games": cbb_games or [],
     }
     data_json = json.dumps(payload, ensure_ascii=False)
 
-    cfb_fav = cfb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cfb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
-    cbb_fav = cbb_df.sort_values("Title_Prob", ascending=False).iloc[0] if not cbb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0}
+    cfb_fav = cfb_df.sort_values(["Title_Prob", "Rank"], ascending=[False, True]).iloc[0] if not cfb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0, "Contender_Tier": ""}
+    cbb_fav = cbb_df.sort_values(["Title_Prob", "Rank"], ascending=[False, True]).iloc[0] if not cbb_df.empty else {"Team": "—", "Record": "", "Title_Prob": 0, "Contender_Tier": ""}
     cfb_contenders = int(cfb_df["Contender_Tier"].isin(["Champion", "Title Favorite", "True Contender"]).sum())
     cbb_contenders = int(cbb_df["Contender_Tier"].isin(["Champion", "Title Favorite", "True Contender"]).sum())
+    cfb_fav_href = f"#team/cfb/{quote(str(cfb_fav['Team']), safe='')}"
+    cbb_fav_href = f"#team/cbb/{quote(str(cbb_fav['Team']), safe='')}"
+    cfb_fav_lbl = "CFB National Champion" if cfb_fav.get("Contender_Tier") == "Champion" else "CFB Title Favorite (12-Team CFP)"
+    cbb_fav_lbl = "CBB National Champion" if cbb_fav.get("Contender_Tier") == "Champion" else "CBB Title Favorite (64-Team Bracket)"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -1404,6 +1453,31 @@ def render_html(
     .sim-box {{ background: var(--surface-alt); border-radius: 12px; padding: 16px; }}
     .prob-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin: 12px 0 10px; font-size: 0.82rem; font-weight: 700; color: #fff; }}
     .prob-seg {{ display: flex; align-items: center; justify-content: center; transition: width 0.2s ease; }}
+    a.kpi {{ text-decoration: none; color: inherit; display: block; transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease; cursor: pointer; }}
+    a.kpi:hover {{ transform: translateY(-2px); border-color: var(--cfb); box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); }}
+    .kpi-cta {{ font-size: 0.74rem; color: var(--cfb); font-weight: 600; margin-top: 6px; }}
+    a.team-link {{ color: inherit; text-decoration: none; font-weight: 700; }}
+    a.team-link:hover {{ color: var(--cfb); text-decoration: underline; }}
+    .detail-page {{ display: none; }}
+    .detail-page.active {{ display: block; }}
+    .detail-topbar {{ display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }}
+    .back-btn {{ display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); text-decoration: none; font-size: 0.86rem; font-weight: 600; cursor: pointer; }}
+    .back-btn:hover {{ border-color: var(--cfb); color: var(--cfb); }}
+    .stat-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin: 14px 0; }}
+    .stat-box {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }}
+    .stat-lbl {{ font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 600; }}
+    .stat-val {{ font-size: 1.15rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }}
+    .stat-sub {{ font-size: 0.76rem; color: var(--muted); margin-top: 2px; }}
+    .res-badge-w {{ display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--green-bg); color: var(--green-ink); font-weight: 700; font-size: 0.76rem; }}
+    .res-badge-l {{ display: inline-block; padding: 1px 7px; border-radius: 6px; background: #fee2e2; color: #991b1b; font-weight: 700; font-size: 0.76rem; }}
+    .contender-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }}
+    .contender-card {{ background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; }}
+    .contender-head {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }}
+    .contender-title {{ font-size: 1.08rem; font-weight: 700; }}
+    .mini-stats {{ display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 0.82rem; color: var(--text); padding: 8px 10px; background: var(--surface-alt); border-radius: 8px; margin-bottom: 10px; font-variant-numeric: tabular-nums; }}
+    .resume-lines {{ font-size: 0.83rem; line-height: 1.5; color: var(--text); }}
+    .resume-lines div {{ margin-bottom: 4px; }}
+    .resume-muted {{ color: var(--muted); font-size: 0.8rem; }}
     footer {{ margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.82rem; }}
   </style>
 </head>
@@ -1418,27 +1492,34 @@ def render_html(
     </header>
 
     <div class="kpis">
-      <div class="kpi">
-        <div class="kpi-label">CFB Title Favorite (12-Team CFP)</div>
+      <a class="kpi" href="{cfb_fav_href}">
+        <div class="kpi-label">{cfb_fav_lbl}</div>
         <div class="kpi-val">{cfb_fav['Team']}</div>
         <div class="kpi-meta">{cfb_fav['Record']} &middot; {cfb_fav['Title_Prob']:.1f}% Title Odds</div>
-      </div>
-      <div class="kpi">
+        <div class="kpi-cta">View team stats &amp; resume &rarr;</div>
+      </a>
+      <a class="kpi" href="#contenders/cfb">
         <div class="kpi-label">CFB Real Title Contenders</div>
         <div class="kpi-val">{cfb_contenders} Teams</div>
         <div class="kpi-meta">Title Favorites + True Contenders</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">CBB Title Favorite (64-Team Bracket)</div>
+        <div class="kpi-cta">View all contenders &amp; resumes &rarr;</div>
+      </a>
+      <a class="kpi" href="{cbb_fav_href}">
+        <div class="kpi-label">{cbb_fav_lbl}</div>
         <div class="kpi-val">{cbb_fav['Team']}</div>
         <div class="kpi-meta">{cbb_fav['Record']} &middot; {cbb_fav['Title_Prob']:.1f}% Title Odds</div>
-      </div>
-      <div class="kpi">
+        <div class="kpi-cta">View team stats &amp; resume &rarr;</div>
+      </a>
+      <a class="kpi" href="#contenders/cbb">
         <div class="kpi-label">CBB Real Title Contenders</div>
         <div class="kpi-val">{cbb_contenders} Teams</div>
         <div class="kpi-meta">Title Favorites + True Contenders</div>
-      </div>
+        <div class="kpi-cta">View all contenders &amp; resumes &rarr;</div>
+      </a>
     </div>
+
+    <section id="detail-view" class="detail-page"></section>
+    <div id="main-dashboard">
 
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="cfb">Football (FBS)</button>
@@ -1567,6 +1648,8 @@ def render_html(
       </div>
     </section>
 
+    </div>
+
     <footer>
       Data powered by CollegeFootballData.com &amp; CollegeBasketballData.com &middot; Updated daily at 9:00 AM ET via GitHub Actions
     </footer>
@@ -1598,13 +1681,13 @@ def render_html(
       return `<span class="tier-long">Longshot</span>`;
     }}
 
-    function renderBarChart(containerId, rows, colorVar) {{
+    function renderBarChart(containerId, rows, colorVar, sport) {{
       const top = rows.slice(0, 25);
       const maxVal = Math.max(...top.map(r => Math.max(0.1, r.Power_Rating)), 1);
       document.getElementById(containerId).innerHTML = top.map(r => {{
         const pct = Math.max(2, (Math.max(0, r.Power_Rating) / maxVal) * 100);
         return `<div class="chart-row">
-          <div class="chart-label">#${{r.Rank}} <strong>${{r.Team}}</strong> <span style="color:var(--muted)">(${{r.Record}})</span>${{deltaHtml(r.Rank_Delta_Label)}}</div>
+          <div class="chart-label">#${{r.Rank}} <a class="team-link" href="#team/${{sport}}/${{encodeURIComponent(r.Team)}}">${{r.Team}}</a> <span style="color:var(--muted)">(${{r.Record}})</span>${{deltaHtml(r.Rank_Delta_Label)}}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${{pct.toFixed(1)}}%;background:${{colorVar}};"></div></div>
           <div style="text-align:right;font-variant-numeric:tabular-nums;">${{fmtSigned(r.Power_Rating)}}</div>
         </div>`;
@@ -1664,7 +1747,7 @@ def render_html(
         <td><span class="pill">#${{r.Resume_Rank}}</span></td>
         <td>${{r.AP_Rank ? `<span class="pill">#${{r.AP_Rank}}</span>` : `<span style="color:var(--muted)">UR</span>`}}</td>
         <td>${{vsApHtml(r.vs_AP, r.vs_AP_Label)}}</td>
-        <td><strong>${{r.Team}}</strong></td>
+        <td><a class="team-link" href="#team/${{sport}}/${{encodeURIComponent(r.Team)}}">${{r.Team}}</a></td>
         <td>${{tierHtml(r.Contender_Tier)}}</td>
         <td class="num"><strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></td>
         <td style="color:var(--muted)" title="${{r.Conf}}">${{shortConf(r.Conf)}}</td>
@@ -1776,6 +1859,10 @@ def render_html(
       }});
     }});
 
+    function teamLinkHtml(sport, name) {{
+      return `<a class="team-link" href="#team/${{sport}}/${{encodeURIComponent(name)}}">${{name}}</a>`;
+    }}
+
     function renderHeadlines(sport) {{
       const rows = DATA[sport];
       if (!rows || !rows.length) return;
@@ -1786,18 +1873,18 @@ def render_html(
       const under = [...rows.slice(0, 25)].sort((a, b) => (b.vs_AP || 0) - (a.vs_AP || 0))[0];
       const over = apPool.length ? [...apPool].sort((a, b) => (a.vs_AP || 0) - (b.vs_AP || 0))[0] : null;
 
-      const riserVal = riser && riser.Rank_Delta > 0 ? `${{riser.Team}} <span class="delta-up">↑${{riser.Rank_Delta}}</span>` : "No change yet";
-      const riserSub = riser && riser.Rank_Delta > 0 ? `Now #${{riser.Rank}} (${{riser.Record}})` : "Updates after tomorrow's 9 AM run";
-      const fallerVal = faller && faller.Rank_Delta < 0 ? `${{faller.Team}} <span class="delta-down">↓${{Math.abs(faller.Rank_Delta)}}</span>` : "No change yet";
-      const fallerSub = faller && faller.Rank_Delta < 0 ? `Now #${{faller.Rank}} (${{faller.Record}})` : "Updates after tomorrow's 9 AM run";
-      const underVal = under && under.vs_AP > 0 ? `${{under.Team}} <span class="delta-up">${{under.vs_AP_Label}}</span>` : "Aligned with AP";
+      const riserVal = riser && riser.Rank_Delta > 0 ? `${{teamLinkHtml(sport, riser.Team)}} <span class="delta-up">↑${{riser.Rank_Delta}}</span>` : "No recent movement";
+      const riserSub = riser && riser.Rank_Delta > 0 ? `Now #${{riser.Rank}} (${{riser.Record}})` : "Most recent rank change";
+      const fallerVal = faller && faller.Rank_Delta < 0 ? `${{teamLinkHtml(sport, faller.Team)}} <span class="delta-down">↓${{Math.abs(faller.Rank_Delta)}}</span>` : "No recent movement";
+      const fallerSub = faller && faller.Rank_Delta < 0 ? `Now #${{faller.Rank}} (${{faller.Record}})` : "Most recent rank change";
+      const underVal = under && under.vs_AP > 0 ? `${{teamLinkHtml(sport, under.Team)}} <span class="delta-up">${{under.vs_AP_Label}}</span>` : "Aligned with AP";
       const underSub = under ? `Model #${{under.Rank}} vs. AP ${{under.AP_Rank ? "#" + under.AP_Rank : "UR"}}` : "";
-      const overVal = over && over.vs_AP < 0 ? `${{over.Team}} <span class="delta-down">${{over.vs_AP_Label}}</span>` : "Aligned with AP";
+      const overVal = over && over.vs_AP < 0 ? `${{teamLinkHtml(sport, over.Team)}} <span class="delta-down">${{over.vs_AP_Label}}</span>` : "Aligned with AP";
       const overSub = over ? `Model #${{over.Rank}} vs. AP #${{over.AP_Rank}}` : "No AP Poll loaded";
 
       document.getElementById(`headlines-${{sport}}`).innerHTML = `
-        <div class="hl-card"><div class="hl-label">Biggest Riser Today</div><div class="hl-val">${{riserVal}}</div><div class="hl-sub">${{riserSub}}</div></div>
-        <div class="hl-card"><div class="hl-label">Biggest Faller Today</div><div class="hl-val">${{fallerVal}}</div><div class="hl-sub">${{fallerSub}}</div></div>
+        <div class="hl-card"><div class="hl-label">Biggest Riser</div><div class="hl-val">${{riserVal}}</div><div class="hl-sub">${{riserSub}}</div></div>
+        <div class="hl-card"><div class="hl-label">Biggest Faller</div><div class="hl-val">${{fallerVal}}</div><div class="hl-sub">${{fallerSub}}</div></div>
         <div class="hl-card"><div class="hl-label">Most Underrated vs. AP</div><div class="hl-val">${{underVal}}</div><div class="hl-sub">${{underSub}}</div></div>
         <div class="hl-card"><div class="hl-label">Most Overrated vs. AP</div><div class="hl-val">${{overVal}}</div><div class="hl-sub">${{overSub}}</div></div>`;
     }}
@@ -1806,7 +1893,7 @@ def render_html(
       const col = s === "cfb" ? "var(--cfb)" : "var(--cbb)";
       populateConfDropdown(s);
       renderHeadlines(s);
-      renderBarChart(`chart-${{s}}`, DATA[s], col);
+      renderBarChart(`chart-${{s}}`, DATA[s], col, s);
       renderTeamTable(s, col);
       document.getElementById(`search-${{s}}`).addEventListener("input", () => renderTeamTable(s, col));
       document.getElementById(`sort-${{s}}`).addEventListener("change", () => renderTeamTable(s, col));
@@ -1861,6 +1948,218 @@ def render_html(
     document.getElementById("sim-away").addEventListener("change", updateSim);
     document.getElementById("sim-venue").addEventListener("change", updateSim);
     populateSimTeams();
+
+    function buildTeamResume(sport, teamName) {{
+      const rows = DATA[sport] || [];
+      const games = DATA[`${{sport}}_games`] || [];
+      const rankMap = new Map(rows.map(r => [r.Team, r]));
+      const log = [];
+      let t25W = 0, t25L = 0, t50W = 0, t50L = 0;
+      let homeW = 0, homeL = 0, awayW = 0, awayL = 0, neuW = 0, neuL = 0;
+      let pfSum = 0, paSum = 0;
+
+      for (const g of games) {{
+        if (g.h !== teamName && g.a !== teamName) continue;
+        const isHome = g.h === teamName;
+        const opp = isHome ? g.a : g.h;
+        const pf = isHome ? g.hs : g.as;
+        const pa = isHome ? g.as : g.hs;
+        const win = pf > pa;
+        const site = g.n ? "Neutral" : (isHome ? "Home" : "Away");
+        const oppObj = rankMap.get(opp);
+        const oppRank = oppObj ? oppObj.Rank : null;
+        pfSum += pf;
+        paSum += pa;
+        if (site === "Home") {{ win ? homeW++ : homeL++; }}
+        else if (site === "Away") {{ win ? awayW++ : awayL++; }}
+        else {{ win ? neuW++ : neuL++; }}
+        if (oppRank && oppRank <= 25) {{ win ? t25W++ : t25L++; }}
+        if (oppRank && oppRank <= 50) {{ win ? t50W++ : t50L++; }}
+        log.push({{ d: g.d, opp, oppRank, site, pf, pa, win, margin: pf - pa }});
+      }}
+
+      const wins = log.filter(x => x.win).sort((a, b) => (a.oppRank || 999) - (b.oppRank || 999) || b.margin - a.margin);
+      const losses = log.filter(x => !x.win).sort((a, b) => (b.oppRank || 999) - (a.oppRank || 999) || a.margin - b.margin);
+      const gp = log.length;
+      return {{
+        log, wins, losses,
+        t25: `${{t25W}}-${{t25L}}`,
+        t50: `${{t50W}}-${{t50L}}`,
+        home: `${{homeW}}-${{homeL}}`,
+        away: `${{awayW}}-${{awayL}}`,
+        neutral: `${{neuW}}-${{neuL}}`,
+        ppg: gp ? (pfSum / gp).toFixed(1) : "—",
+        papg: gp ? (paSum / gp).toFixed(1) : "—",
+      }};
+    }}
+
+    function fmtOppChip(sport, g) {{
+      const rk = g.oppRank ? `#${{g.oppRank}} ` : "";
+      const siteTag = g.site === "Away" ? "at " : (g.site === "Neutral" ? "vs " : "");
+      return `${{siteTag}}${{rk}}${{teamLinkHtml(sport, g.opp)}} (${{g.pf}}-${{g.pa}})`;
+    }}
+
+    function renderTeamPage(sport, teamName) {{
+      const rows = DATA[sport] || [];
+      const t = rows.find(r => r.Team === teamName);
+      const el = document.getElementById("detail-view");
+      if (!t) {{
+        el.innerHTML = `<div class="card"><div class="detail-topbar"><a class="back-btn" href="#">&larr; Back to Rankings</a></div><p>Team not found.</p></div>`;
+        return;
+      }}
+      const res = buildTeamResume(sport, t.Team);
+      const isEpa = t.Eff_Unit === "EPA/play";
+      const fmtEff = v => isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1);
+      const sportLabel = sport === "cfb" ? "College Football (FBS)" : "Men's College Basketball (D-I)";
+
+      const bestWinsHtml = res.wins.length
+        ? res.wins.slice(0, 4).map(g => fmtOppChip(sport, g)).join(" &middot; ")
+        : `<span class="resume-muted">None recorded</span>`;
+      const lossesHtml = res.losses.length
+        ? res.losses.map(g => fmtOppChip(sport, g)).join(" &middot; ")
+        : `<span class="resume-muted">Undefeated</span>`;
+
+      const schedRows = res.log.map(g => `<tr>
+        <td>${{g.d}}</td>
+        <td><span class="${{g.win ? "res-badge-w" : "res-badge-l"}}">${{g.win ? "W" : "L"}}</span> <strong>${{g.pf}}-${{g.pa}}</strong> <span class="resume-muted">(${{g.margin > 0 ? "+" : ""}}${{g.margin}})</span></td>
+        <td>${{g.oppRank ? `<span class="pill">#${{g.oppRank}}</span> ` : ""}}${{g.oppRank ? teamLinkHtml(sport, g.opp) : g.opp}}</td>
+        <td style="color:var(--muted)">${{g.site}}</td>
+      </tr>`).join("");
+
+      el.innerHTML = `
+        <div class="detail-topbar">
+          <a class="back-btn" href="#">&larr; Back to Rankings</a>
+          <a class="back-btn" href="#contenders/${{sport}}">View All ${{sport.toUpperCase()}} Contenders &rarr;</a>
+        </div>
+        <div class="card">
+          <div class="contender-head">
+            <div>
+              <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;font-weight:600;">${{sportLabel}} &middot; ${{t.Conf}}</div>
+              <h2 style="margin:4px 0 0;font-size:1.45rem;">${{t.Team}} <span style="font-weight:500;color:var(--muted);font-size:1.05rem;">(${{t.Record}})</span></h2>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              ${{tierHtml(t.Contender_Tier)}}
+              <span style="font-size:1.15rem;font-weight:800;">${{t.Title_Prob > 0 ? Number(t.Title_Prob).toFixed(1) + "% Title Odds" : "0.0% Title Odds"}}</span>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-lbl">Power Rank</div><div class="stat-val">#${{t.Rank}}${{deltaHtml(t.Rank_Delta_Label)}}</div><div class="stat-sub">Rating ${{fmtSigned(t.Power_Rating)}}</div></div>
+            <div class="stat-box"><div class="stat-lbl">Resume (SOR)</div><div class="stat-val">#${{t.Resume_Rank}}</div><div class="stat-sub">vs. Top-25 Benchmark</div></div>
+            <div class="stat-box"><div class="stat-lbl">AP Poll</div><div class="stat-val">${{t.AP_Rank ? "#" + t.AP_Rank : "UR"}}</div><div class="stat-sub">vs. AP: ${{t.vs_AP_Label || "—"}}</div></div>
+            <div class="stat-box"><div class="stat-lbl">SOS</div><div class="stat-val">${{fmtSigned(t.SOS)}}</div><div class="stat-sub">Opponent Strength</div></div>
+            <div class="stat-box"><div class="stat-lbl">Offense</div><div class="stat-val">${{fmtEff(t.Off_Eff)}}</div><div class="stat-sub">Rank #${{t.Off_Rank}} (${{t.Eff_Unit}})</div></div>
+            <div class="stat-box"><div class="stat-lbl">Defense</div><div class="stat-val">${{fmtEff(t.Def_Eff)}}</div><div class="stat-sub">Rank #${{t.Def_Rank}} (${{t.Eff_Unit}})</div></div>
+            <div class="stat-box"><div class="stat-lbl">Elo Rating</div><div class="stat-val">${{Number(t.Elo).toFixed(1)}}</div><div class="stat-sub">Avg Score ${{res.ppg}}–${{res.papg}}</div></div>
+            <div class="stat-box"><div class="stat-lbl">vs. Top 25 / 50</div><div class="stat-val">${{res.t25}}</div><div class="stat-sub">Top 50: ${{res.t50}} &middot; H ${{res.home}} / A ${{res.away}}</div></div>
+          </div>
+
+          <div class="resume-lines" style="margin-top:12px;padding:12px 14px;background:var(--surface-alt);border-radius:10px;">
+            <div><strong>Best Wins:</strong> ${{bestWinsHtml}}</div>
+            <div><strong>Losses:</strong> ${{lossesHtml}}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Full Season Schedule &amp; Results (${{res.log.length}} Games)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Result</th><th>Opponent (Power Rank)</th><th>Site</th></tr></thead>
+              <tbody>${{schedRows || '<tr><td colspan="4" style="color:var(--muted)">No completed games recorded.</td></tr>'}}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }}
+
+    function renderContendersPage(sport, showAllOdds = false) {{
+      const rows = DATA[sport] || [];
+      const real = rows.filter(r => r.Contender_Tier === "Champion" || r.Contender_Tier === "Title Favorite" || r.Contender_Tier === "True Contender");
+      const allLive = rows.filter(r => Number(r.Title_Prob) > 0);
+      const pool = (showAllOdds ? allLive : (real.length ? real : allLive))
+        .sort((a, b) => b.Title_Prob - a.Title_Prob || a.Rank - b.Rank);
+      const sportLabel = sport === "cfb" ? "College Football (FBS)" : "Men's College Basketball (D-I)";
+      const otherSport = sport === "cfb" ? "cbb" : "cfb";
+
+      const cards = pool.map(t => {{
+        const res = buildTeamResume(sport, t.Team);
+        const isEpa = t.Eff_Unit === "EPA/play";
+        const fmtEff = v => isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1);
+        const bestWins = res.wins.length ? res.wins.slice(0, 3).map(g => fmtOppChip(sport, g)).join(" &middot; ") : "None";
+        const losses = res.losses.length ? res.losses.map(g => fmtOppChip(sport, g)).join(" &middot; ") : "Undefeated";
+        return `<div class="contender-card">
+          <div class="contender-head">
+            <div class="contender-title">#${{t.Rank}} ${{teamLinkHtml(sport, t.Team)}} <span style="color:var(--muted);font-weight:500;font-size:0.9rem;">(${{t.Record}} &middot; ${{shortConf(t.Conf)}})</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${{tierHtml(t.Contender_Tier)}}
+              <strong>${{Number(t.Title_Prob).toFixed(1)}}%</strong>
+            </div>
+          </div>
+          <div class="mini-stats">
+            <span>Pwr <strong>${{fmtSigned(t.Power_Rating)}}</strong></span>
+            <span>Res <strong>#${{t.Resume_Rank}}</strong></span>
+            <span>AP <strong>${{t.AP_Rank ? "#" + t.AP_Rank : "UR"}}</strong></span>
+            <span>SOS <strong>${{fmtSigned(t.SOS)}}</strong></span>
+            <span>Off <strong>#${{t.Off_Rank}}</strong> (${{fmtEff(t.Off_Eff)}})</span>
+            <span>Def <strong>#${{t.Def_Rank}}</strong> (${{fmtEff(t.Def_Eff)}})</span>
+            <span>Elo <strong>${{Number(t.Elo).toFixed(0)}}</strong></span>
+          </div>
+          <div class="resume-lines">
+            <div><strong>vs. Top 25:</strong> ${{res.t25}} &middot; <strong>vs. Top 50:</strong> ${{res.t50}} &middot; <span class="resume-muted">H ${{res.home}} / A ${{res.away}} / N ${{res.neutral}}</span></div>
+            <div><strong>Best Wins:</strong> ${{bestWins}}</div>
+            <div><strong>Losses:</strong> ${{losses}}</div>
+            <div style="margin-top:8px;"><a class="team-link" style="font-size:0.82rem;color:var(--cfb);" href="#team/${{sport}}/${{encodeURIComponent(t.Team)}}">Full Stats &amp; Game Log &rarr;</a></div>
+          </div>
+        </div>`;
+      }}).join("");
+
+      const el = document.getElementById("detail-view");
+      el.innerHTML = `
+        <div class="detail-topbar">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a class="back-btn" href="#">&larr; Back to Rankings</a>
+            <a class="back-btn" href="#contenders/${{otherSport}}">Switch to ${{otherSport.toUpperCase()}} Contenders</a>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="back-btn" id="btn-contenders-real" style="${{!showAllOdds ? "border-color:var(--cfb);color:var(--cfb);" : ""}}">Real Contenders (${{real.length}})</button>
+            <button class="back-btn" id="btn-contenders-all" style="${{showAllOdds ? "border-color:var(--cfb);color:var(--cfb);" : ""}}">All Live Odds (${{allLive.length}})</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 style="margin:0 0 6px;">${{sportLabel}} Title Contenders &mdash; Stats &amp; Resumes</h2>
+          <div style="color:var(--muted);font-size:0.86rem;margin-bottom:14px;">Click any team name for its complete game-by-game schedule and efficiency profile.</div>
+          <div class="contender-grid">${{cards || '<p style="color:var(--muted)">No active contenders found.</p>'}}</div>
+        </div>`;
+
+      document.getElementById("btn-contenders-real").addEventListener("click", () => renderContendersPage(sport, false));
+      document.getElementById("btn-contenders-all").addEventListener("click", () => renderContendersPage(sport, true));
+    }}
+
+    function handleRoute() {{
+      const hash = window.location.hash || "";
+      const mainDash = document.getElementById("main-dashboard");
+      const detail = document.getElementById("detail-view");
+      if (hash.startsWith("#team/")) {{
+        const parts = hash.slice(6).split("/");
+        const sport = parts[0];
+        const teamName = decodeURIComponent(parts.slice(1).join("/"));
+        mainDash.style.display = "none";
+        detail.classList.add("active");
+        renderTeamPage(sport, teamName);
+        window.scrollTo({{ top: 0, behavior: "instant" }});
+      }} else if (hash.startsWith("#contenders/")) {{
+        const sport = hash.slice(12).split("/")[0] || "cfb";
+        mainDash.style.display = "none";
+        detail.classList.add("active");
+        renderContendersPage(sport, false);
+        window.scrollTo({{ top: 0, behavior: "instant" }});
+      }} else {{
+        detail.classList.remove("active");
+        detail.innerHTML = "";
+        mainDash.style.display = "block";
+      }}
+    }}
+    window.addEventListener("hashchange", handleRoute);
+    handleRoute();
   </script>
 </body>
 </html>
@@ -1877,19 +2176,19 @@ def main() -> None:
     updated_label = now_et.strftime("%b %d, %Y at %I:%M %p ET")
 
     if args.demo:
-        cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up = make_demo_data()
+        cfb_df, cfb_conf, cfb_up, cfb_games, cbb_df, cbb_conf, cbb_up, cbb_games = make_demo_data()
     else:
         api_key = os.environ.get("CBBD_API_KEY") or os.environ.get("CFBD_API_KEY")
         if not api_key:
             raise ValueError("Set the CBBD_API_KEY environment variable (or GitHub Actions secret).")
-        cfb_df, cfb_conf, cfb_up = fetch_cfb_rankings(api_key)
-        cbb_df, cbb_conf, cbb_up = fetch_cbb_rankings(api_key)
+        cfb_df, cfb_conf, cfb_up, cfb_games = fetch_cfb_rankings(api_key)
+        cbb_df, cbb_conf, cbb_up, cbb_games = fetch_cbb_rankings(api_key)
 
     Path("data").mkdir(exist_ok=True)
     cfb_df.to_csv("data/cfb_rankings.csv", index=False)
     cbb_df.to_csv("data/cbb_rankings.csv", index=False)
 
-    html = render_html(cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up, updated_label)
+    html = render_html(cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up, updated_label, cfb_games=cfb_games, cbb_games=cbb_games)
     Path(args.out).write_text(html, encoding="utf-8")
     print(f"Wrote {args.out} ({len(cfb_df)} CFB teams, {len(cbb_df)} CBB teams) — {updated_label}")
 
