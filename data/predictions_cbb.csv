@@ -1,13 +1,13 @@
 game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,upset_call
-2026-12-20|Loyola Chicago|Nevada,2026-12-20,Loyola Chicago,Nevada,Nevada,64.9,4.3,,,0
-2026-12-20|UTEP|Howard,2026-12-20,UTEP,Howard,UTEP,71.7,6.4,,,0
-2026-12-20|Hawai'i|UC Irvine,2026-12-20,Hawai'i,UC Irvine,UC Irvine,54.8,1.4,,,1
-2026-12-21|Incarnate Word|New Orleans,2026-12-21,Incarnate Word,New Orleans,Incarnate Word,56.5,1.8,,,1
-2026-12-21|Miami|South Carolina Upstate,2026-12-21,Miami,South Carolina Upstate,Miami,99.8,32.2,,,0
-2026-12-21|Maine|Merrimack,2026-12-21,Maine,Merrimack,Merrimack,63.4,3.8,,,1
-2026-12-21|Notre Dame|Le Moyne,2026-12-21,Notre Dame,Le Moyne,Notre Dame,97.7,22.3,,,0
-2026-12-21|Texas A&M|North Florida,2026-12-21,Texas A&M,North Florida,Texas A&M,96.1,19.7,,,0
-2026-12-21|Grambling|App State,2026-12-21,Grambling,App State,App State,69.8,5.8,,,1
+2026-12-20|Loyola Chicago|Nevada,2026-12-20,Loyola Chicago,Nevada,Nevada,64.9,4.3,Nevada,1,0
+2026-12-20|UTEP|Howard,2026-12-20,UTEP,Howard,UTEP,71.7,6.4,UTEP,1,0
+2026-12-20|Hawai'i|UC Irvine,2026-12-20,Hawai'i,UC Irvine,UC Irvine,54.8,1.4,UC Irvine,1,1
+2026-12-21|Incarnate Word|New Orleans,2026-12-21,Incarnate Word,New Orleans,Incarnate Word,56.5,1.8,Incarnate Word,1,1
+2026-12-21|Miami|South Carolina Upstate,2026-12-21,Miami,South Carolina Upstate,Miami,99.8,32.2,Miami,1,0
+2026-12-21|Maine|Merrimack,2026-12-21,Maine,Merrimack,Merrimack,63.4,3.8,Merrimack,1,1
+2026-12-21|Notre Dame|Le Moyne,2026-12-21,Notre Dame,Le Moyne,Notre Dame,97.7,22.3,Notre Dame,1,0
+2026-12-21|Texas A&M|North Florida,2026-12-21,Texas A&M,North Florida,Texas A&M,96.1,19.7,Texas A&M,1,0
+2026-12-21|Grambling|App State,2026-12-21,Grambling,App State,App State,69.8,5.8,Grambling,0,1
 2026-12-21|UAB|UNC Asheville,2026-12-21,UAB,UNC Asheville,UAB,74.4,7.3,,,0
 2026-12-21|Air Force|Eastern Kentucky,2026-12-21,Air Force,Eastern Kentucky,Air Force,62.0,3.4,,,0
 2026-12-21|Missouri State|UIC,2026-12-21,Missouri State,UIC,UIC,68.8,5.5,,,1
@@ -131,3 +131,5 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-23|Dayton|SE Louisiana,2026-12-23,Dayton,SE Louisiana,Dayton,83.3,10.8,,,0
 2026-12-23|Arizona State|Idaho,2026-12-23,Arizona State,Idaho,Arizona State,89.7,14.2,,,0
 2026-12-23|Seton Hall|St. John's,2026-12-23,Seton Hall,St. John's,St. John's,57.3,2.1,,,1
+2026-12-21|Howard|Omaha,2026-12-21,Howard,Omaha,Howard,60.1,2.9,,,0
+2026-12-21|UTEP|Kent State,2026-12-21,UTEP,Kent State,UTEP,60.6,3.0,,,0
