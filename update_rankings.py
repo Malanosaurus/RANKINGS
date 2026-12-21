@@ -2841,16 +2841,20 @@ def render_html(
     function renderContendersPage(sport, showAllOdds = false) {{
       const rows = DATA[sport] || [];
       const real = rows.filter(r => r.Contender_Tier === "Champion" || r.Contender_Tier === "Title Favorite" || r.Contender_Tier === "True Contender");
-      const allLive = rows.filter(r => Number(r.Title_Prob) > 0);
+      const allLive = rows.filter(r => Number(r.Title_Prob || 0) > 0);
       const pool = (showAllOdds ? allLive : (real.length ? real : allLive))
-        .sort((a, b) => b.Title_Prob - a.Title_Prob || a.Rank - b.Rank);
+        .slice()
+        .sort((a, b) => Number(b.Title_Prob || 0) - Number(a.Title_Prob || 0) || Number(a.Rank || 999) - Number(b.Rank || 999));
       const sportLabel = sport === "cfb" ? "College Football (FBS)" : "Men's College Basketball (D-I)";
       const otherSport = sport === "cfb" ? "cbb" : "cfb";
+      const pageTitle = showAllOdds
+        ? `${{sportLabel}} All Teams With Live Title Odds (${{pool.length}})`
+        : `${{sportLabel}} Real Title Contenders (${{pool.length}})`;
 
       const cards = pool.map(t => {{
         const res = buildTeamResume(sport, t.Team);
         const isEpa = t.Eff_Unit === "EPA/play";
-        const fmtEff = v => isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1);
+        const fmtEff = v => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : (isEpa ? fmtSigned(v, 3) : Number(v).toFixed(1));
         const bestWins = res.wins.length ? res.wins.slice(0, 3).map(g => fmtOppChip(sport, g)).join(" &middot; ") : "None";
         const losses = res.losses.length ? res.losses.map(g => fmtOppChip(sport, g)).join(" &middot; ") : "Undefeated";
         return `<div class="contender-card">
@@ -2858,17 +2862,17 @@ def render_html(
             <div class="contender-title">#${{t.Rank}} ${{teamLinkHtml(sport, t.Team)}} <span style="color:var(--muted);font-weight:500;font-size:0.9rem;">(${{t.Record}} &middot; ${{shortConf(t.Conf)}})</span></div>
             <div style="display:flex;align-items:center;gap:8px;">
               ${{tierHtml(t.Contender_Tier)}}
-              <strong>${{Number(t.Title_Prob).toFixed(1)}}%</strong>
+              <strong>${{Number(t.Title_Prob || 0).toFixed(1)}}%</strong>
             </div>
           </div>
           <div class="mini-stats">
-            <span>Pwr <strong>${{fmtSigned(t.Power_Rating)}}</strong></span>
+            <span>Pwr <strong>${{fmtSigned(t.Power_Rating || 0)}}</strong></span>
             <span>Res <strong>#${{t.Resume_Rank}}</strong></span>
             <span>AP <strong>${{t.AP_Rank ? "#" + t.AP_Rank : "UR"}}</strong></span>
-            <span>SOS <strong>${{fmtSigned(t.SOS)}}</strong></span>
+            <span>SOS <strong>${{fmtSigned(t.SOS || 0)}}</strong></span>
             <span>Off <strong>#${{t.Off_Rank}}</strong> (${{fmtEff(t.Off_Eff)}})</span>
             <span>Def <strong>#${{t.Def_Rank}}</strong> (${{fmtEff(t.Def_Eff)}})</span>
-            <span>Elo <strong>${{Number(t.Elo).toFixed(0)}}</strong></span>
+            <span>Elo <strong>${{Number(t.Elo || 1500).toFixed(0)}}</strong></span>
           </div>
           <div class="resume-lines">
             <div><strong>vs. Top 25:</strong> ${{res.t25}} &middot; <strong>vs. Top 50:</strong> ${{res.t50}} &middot; <span class="resume-muted">H ${{res.home}} / A ${{res.away}} / N ${{res.neutral}}</span></div>
@@ -2879,26 +2883,24 @@ def render_html(
         </div>`;
       }}).join("");
 
+      const activeBtnStyle = "background:var(--cfb);color:#fff;border-color:var(--cfb);";
       const el = document.getElementById("detail-view");
       el.innerHTML = `
         <div class="detail-topbar">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <a class="back-btn" href="#">&larr; Back to Rankings</a>
-            <a class="back-btn" href="#contenders/${{otherSport}}">Switch to ${{otherSport.toUpperCase()}} Contenders</a>
+            <a class="back-btn" href="#contenders/${{otherSport}}${{showAllOdds ? "/all" : ""}}">Switch to ${{otherSport.toUpperCase()}}</a>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button class="back-btn" id="btn-contenders-real" style="${{!showAllOdds ? "border-color:var(--cfb);color:var(--cfb);" : ""}}">Real Contenders (${{real.length}})</button>
-            <button class="back-btn" id="btn-contenders-all" style="${{showAllOdds ? "border-color:var(--cfb);color:var(--cfb);" : ""}}">All Live Odds (${{allLive.length}})</button>
+            <a class="back-btn" id="btn-contenders-real" href="#contenders/${{sport}}" style="${{!showAllOdds ? activeBtnStyle : ""}}">Real Contenders (${{real.length}})</a>
+            <a class="back-btn" id="btn-contenders-all" href="#contenders/${{sport}}/all" style="${{showAllOdds ? activeBtnStyle : ""}}">All Live Odds (${{allLive.length}})</a>
           </div>
         </div>
         <div class="card">
-          <h2 style="margin:0 0 6px;">${{sportLabel}} Title Contenders &mdash; Stats &amp; Resumes</h2>
+          <h2 style="margin:0 0 6px;">${{pageTitle}}</h2>
           <div style="color:var(--muted);font-size:0.86rem;margin-bottom:14px;">Click any team name for its complete game-by-game schedule and efficiency profile.</div>
           <div class="contender-grid">${{cards || '<p style="color:var(--muted)">No active contenders found.</p>'}}</div>
         </div>`;
-
-      document.getElementById("btn-contenders-real").addEventListener("click", () => renderContendersPage(sport, false));
-      document.getElementById("btn-contenders-all").addEventListener("click", () => renderContendersPage(sport, true));
     }}
 
     function handleRoute() {{
@@ -2914,10 +2916,12 @@ def render_html(
         renderTeamPage(sport, teamName);
         window.scrollTo({{ top: 0, behavior: "instant" }});
       }} else if (hash.startsWith("#contenders/")) {{
-        const sport = hash.slice(12).split("/")[0] || "cfb";
+        const parts = hash.slice(12).split("/");
+        const sport = parts[0] || "cfb";
+        const showAll = parts[1] === "all";
         mainDash.style.display = "none";
         detail.classList.add("active");
-        renderContendersPage(sport, false);
+        renderContendersPage(sport, showAll);
         window.scrollTo({{ top: 0, behavior: "instant" }});
       }} else {{
         detail.classList.remove("active");
