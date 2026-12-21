@@ -8,7 +8,7 @@ Features:
   2. Advanced Offense / Defense efficiency ranks (CFBD EPA/play, CBBD Adjusted Efficiency).
   3. Separate Resume Rank (ESPN-style Strength of Record) + Power vs. Resume sort toggle.
   4. Championship Contender Tiers (`Title Favorite`, `True Contender`, `Dark Horse`, `Longshot`)
-     powered by 2,000 Monte Carlo bracket simulations (12-Team CFP for football, 64-Team
+     powered by 2,000 Monte Carlo bracket simulations (12-Team CFP for football, 76-Team
      March Madness bracket for basketball) plus two-way Offense/Defense balance checks.
 
 Usage:
@@ -294,6 +294,10 @@ def serialize_completed_games(games_df: pd.DataFrame) -> list[dict]:
     df = games_df.sort_values("game_date", ascending=False)
     out: list[dict] = []
     for _, r in df.iterrows():
+        hs = int(round(float(r["home_score"])))
+        as_ = int(round(float(r["away_score"])))
+        if hs == 0 and as_ == 0:
+            continue
         dt = r["game_date"]
         d_str = dt.strftime("%Y-%m-%d") if pd.notna(dt) else ""
         out.append(
@@ -301,12 +305,56 @@ def serialize_completed_games(games_df: pd.DataFrame) -> list[dict]:
                 "d": d_str,
                 "h": str(r["home_team"]),
                 "a": str(r["away_team"]),
-                "hs": int(round(float(r["home_score"]))),
-                "as": int(round(float(r["away_score"]))),
+                "hs": hs,
+                "as": as_,
                 "n": int(bool(r.get("neutral_site", 0))),
             }
         )
     return out
+
+
+def _sim_projected_ratings(
+    df: pd.DataFrame,
+    rtgs: np.ndarray,
+    sport: str,
+    n_sims: int,
+    rng: np.random.Generator,
+    postseason_active: bool = False,
+) -> np.ndarray:
+    """
+    Generate per-simulation projected tournament ratings (shape: n_sims x len(rtgs)).
+    Combines:
+      1. Bayesian rest-of-season regression toward the field mean (strongest in Nov/Dec,
+         tapering smoothly to 0% by tournament time).
+      2. Per-simulation team-strength uncertainty (injuries, shooting variance, development).
+    Keeps displayed Power_Rating untouched while preventing overconfident 40%+ December odds.
+    """
+    if postseason_active:
+        unc = 1.5 if sport == "cfb" else 1.5
+        return rtgs[None, :] + rng.normal(0.0, unc, size=(n_sims, len(rtgs)))
+
+    med_gp = 12.0 if sport == "cfb" else 15.0
+    if "Record" in df.columns and not df.empty:
+        gps = []
+        for rec in df["Record"].astype(str):
+            parts = rec.split("-")
+            if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit():
+                gps.append(int(parts[0]) + int(parts[1]))
+        if gps:
+            med_gp = float(np.median(gps))
+
+    if sport == "cfb":
+        rem = max(0.0, (12.0 - med_gp) / 12.0)
+        shrink = 0.25 * rem
+        unc = 1.8 + 3.5 * rem
+    else:
+        rem = max(0.0, (30.0 - med_gp) / 30.0)
+        shrink = 0.45 * rem
+        unc = 2.0 + 4.5 * rem
+
+    field_mean = float(np.mean(rtgs)) if len(rtgs) else 0.0
+    proj_mean = field_mean + (rtgs - field_mean) * (1.0 - shrink)
+    return proj_mean[None, :] + rng.normal(0.0, unc, size=(n_sims, len(rtgs)))
 
 
 def build_bracket_and_bubble(
@@ -353,7 +401,7 @@ def build_bracket_and_bubble(
     if sport == "cfb":
         cut = 12
     else:
-        cut = 68 if len(seeded) >= 72 else min(len(seeded) - 4, 64)
+        cut = 76 if len(seeded) >= 80 else min(len(seeded) - 4, 64)
         cut = max(8, cut)
 
     bubble = {
@@ -376,9 +424,11 @@ def build_bracket_and_bubble(
             teams = field_df["Team"].to_numpy()
             rtgs = field_df["Power_Rating"].to_numpy()
             sigma = 13.5
+            sim_rtgs = _sim_projected_ratings(out, rtgs, "cfb", n_sims, rng, postseason_active=False)
+            sim_rows = np.arange(n_sims)
 
             def play_idx(idx_a: np.ndarray, idx_b: np.ndarray, hca: float = 0.0) -> np.ndarray:
-                p_a = norm.cdf((rtgs[idx_a] - rtgs[idx_b] + hca) / sigma)
+                p_a = norm.cdf((sim_rtgs[sim_rows, idx_a] - sim_rtgs[sim_rows, idx_b] + hca) / sigma)
                 return np.where(rng.random(len(idx_a)) < p_a, idx_a, idx_b)
 
             s = [np.full(n_sims, i, dtype=int) for i in range(12)]
@@ -490,7 +540,7 @@ def build_bracket_and_bubble(
             if sched_cards:
                 bracket_blocks.append({"title": "Upcoming CFP Matchups", "type": "matchups", "games": sched_cards})
     else:
-        field_size = 64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16)
+        field_size = 76 if len(seeded) >= 76 else (64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16))
         if postseason_active and len(field_set) >= 16:
             field_df = seeded[seeded["Team"].isin(field_set)].head(field_size).copy().reset_index(drop=True)
         else:
@@ -500,9 +550,24 @@ def build_bracket_and_bubble(
             teams = field_df["Team"].to_numpy()
             rtgs = field_df["Power_Rating"].to_numpy()
             sigma = 11.2
+            sim_rtgs = _sim_projected_ratings(out, rtgs, "cbb", n_sims, rng, postseason_active=False)
+            sim_rows = np.arange(n_sims)[:, None]
+
+            if field_size == 76:
+                # 2027+ 76-team format: 52 direct entrants + 12 Opening Round games (seeds 53-76 paired adjacently) -> 64-team bracket
+                direct_slots = np.tile(np.arange(52, dtype=int), (n_sims, 1))
+                or_a = np.tile(np.arange(52, 76, 2, dtype=int), (n_sims, 1))
+                or_b = np.tile(np.arange(53, 76, 2, dtype=int), (n_sims, 1))
+                p_or = norm.cdf((sim_rtgs[sim_rows, or_a] - sim_rtgs[sim_rows, or_b]) / sigma)
+                or_winners = np.where(rng.random(p_or.shape) < p_or, or_a, or_b)
+                r64_slots = np.concatenate([direct_slots, or_winners], axis=1)  # shape: (n_sims, 64)
+                main_size = 64
+            else:
+                r64_slots = np.tile(np.arange(field_size, dtype=int), (n_sims, 1))
+                main_size = field_size
 
             order = [0]
-            while len(order) < field_size:
+            while len(order) < main_size:
                 nxt = []
                 m = len(order) * 2
                 for x in order:
@@ -510,12 +575,12 @@ def build_bracket_and_bubble(
                     nxt.append(m - 1 - x)
                 order = nxt
 
-            current = np.tile(np.array(order, dtype=int), (n_sims, 1))
+            current = r64_slots[:, np.array(order, dtype=int)]
             round_counts: dict[int, np.ndarray] = {}
             while current.shape[1] > 1:
                 a_idx = current[:, 0::2]
                 b_idx = current[:, 1::2]
-                p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+                p_a = norm.cdf((sim_rtgs[sim_rows, a_idx] - sim_rtgs[sim_rows, b_idx]) / sigma)
                 a_wins = rng.random(p_a.shape) < p_a
                 current = np.where(a_wins, a_idx, b_idx)
                 round_counts[current.shape[1]] = np.bincount(current.ravel(), minlength=field_size)
@@ -528,7 +593,7 @@ def build_bracket_and_bubble(
 
             for i in range(field_size):
                 r = field_df.iloc[i]
-                seed_line = (i // 4) + 1
+                seed_line = min(16, (i // 4) + 1) if i < 52 else min(16, 14 + ((i - 52) // 8))
                 odds_rows.append(
                     {
                         "seed": seed_line,
@@ -544,15 +609,30 @@ def build_bracket_and_bubble(
                     }
                 )
 
-            # Build 4 Regions (East, West, South, Midwest) via S-curve
+            # Opening Round (12 Play-In Games — 24 Teams)
+            if field_size == 76:
+                or_games = []
+                for idx in range(52, 76, 2):
+                    p_hi = round(float(norm.cdf((rtgs[idx] - rtgs[idx + 1]) / sigma)) * 100.0, 1)
+                    or_games.append(
+                        {
+                            "label": f"Opening Round (Overall #{idx + 1} vs #{idx + 2})",
+                            "a": team_brief(field_df.iloc[idx], idx + 1),
+                            "b": team_brief(field_df.iloc[idx + 1], idx + 2),
+                            "p_a": p_hi,
+                        }
+                    )
+                bracket_blocks.append({"title": "Opening Round (12 Play-In Games · 24 Teams)", "type": "matchups", "games": or_games})
+
+            # Build 4 Regions (East, West, South, Midwest) via S-curve for the 64-team main bracket
             region_names = ["East Region", "West Region", "South Region", "Midwest Region"]
             n_reg = 4
-            per_reg = field_size // n_reg
+            per_reg = main_size // n_reg
             for r_i in range(n_reg):
                 reg_indices = []
                 for line in range(per_reg):
                     pos = (line * 4 + r_i) if (line % 2 == 0) else (line * 4 + (3 - r_i))
-                    if pos < field_size:
+                    if pos < main_size:
                         reg_indices.append(pos)
                 games = []
                 for m_i in range(len(reg_indices) // 2):
@@ -561,7 +641,7 @@ def build_bracket_and_bubble(
                     p_hi = round(float(norm.cdf((rtgs[hi] - rtgs[lo]) / sigma)) * 100.0, 1)
                     games.append(
                         {
-                            "label": f"#{m_i + 1} vs #{len(reg_indices) - m_i}",
+                            "label": f"#{m_i + 1} vs #{len(reg_indices) - m_i}" + (" (Play-In Slot)" if lo >= 52 and field_size == 76 else ""),
                             "a": team_brief(field_df.iloc[hi], m_i + 1),
                             "b": team_brief(field_df.iloc[lo], len(reg_indices) - m_i),
                             "p_a": p_hi,
@@ -668,9 +748,20 @@ def update_accuracy_log(
 
     new_rows = []
     for g in (raw_games or []):
+        status_str = str(get_any(g, ["status"], "")).strip().lower()
         h_pts = get_any(g, ["homePoints", "home_points", "homeScore"])
         a_pts = get_any(g, ["awayPoints", "away_points", "awayScore"])
-        if h_pts is not None and a_pts is not None:
+        is_completed = (
+            status_str in {"final", "completed"}
+            or bool(get_any(g, ["completed"], False))
+            or (
+                status_str not in {"scheduled", "pre", "upcoming", "tbd"}
+                and h_pts is not None
+                and a_pts is not None
+                and not (float(h_pts) == 0.0 and float(a_pts) == 0.0)
+            )
+        )
+        if is_completed:
             continue
         dt_raw = get_any(g, ["startDate", "start_date", "date"])
         if not dt_raw:
@@ -887,10 +978,13 @@ def apply_predictive_power_blend(df: pd.DataFrame, sport: str = "cbb") -> pd.Dat
 
     eff_unit = str(out["Eff_Unit"].iloc[0]) if ("Eff_Unit" in out.columns and not out.empty) else "PPG"
     if eff_unit == "AdjEff" and sport == "cbb" and "Off_Eff" in out.columns and "Def_Eff" in out.columns:
-        # True points-per-68-possessions scale so November SRS shrinkage never compresses CBB spreads
+        # True points-per-68-possessions scale with a soft 9.5-pt std cap so early-season AdjEff outliers don't stretch spreads
         net_eff_68 = (out["Off_Eff"] - out["Def_Eff"]) * 0.68
         net_eff_68 = net_eff_68 - net_eff_68.mean()
-        target_std = float(net_eff_68.std()) or 10.5
+        raw_std = float(net_eff_68.std()) or 9.0
+        target_std = min(raw_std, 9.5)
+        if raw_std > 9.5:
+            net_eff_68 = net_eff_68 * (9.5 / raw_std)
         srs_scaled = ((out["SRS"] - out["SRS"].mean()) / srs_std) * target_std
         elo_scaled = ((out["Elo"] - out["Elo"].mean()) / elo_std) * target_std
         out["Power_Rating"] = 0.65 * net_eff_68 + 0.30 * srs_scaled + 0.05 * elo_scaled
@@ -1028,7 +1122,7 @@ def extract_postseason_status(raw_games: list[dict], sport: str) -> dict | None:
         return None
 
     alive = field - eliminated
-    if champion is None and len(alive) == 1 and completed_count >= (10 if sport == "cfb" else 60):
+    if champion is None and len(alive) == 1 and completed_count >= (10 if sport == "cfb" else 70):
         champion = next(iter(alive))
     if champion is not None:
         eliminated = field - {champion}
@@ -1144,7 +1238,7 @@ def attach_championship_contenders(
     Estimate each team's National Championship probability via Monte Carlo bracket
     simulation and assign a Championship Contender Tier combining title odds with
     historical two-way (Offense + Defense) balance thresholds.
-      - Regular season: projects 12-team CFP (CFB) or 64-team March Madness (CBB).
+      - Regular season: projects 12-team CFP (CFB) or 76-team March Madness (CBB).
       - Active postseason: zeros out eliminated & non-qualifying teams and re-simulates
         remaining title odds solely among teams still alive (or locks 100% on Champion).
     """
@@ -1191,10 +1285,13 @@ def attach_championship_contenders(
             rtgs = field["Power_Rating"].to_numpy()
             sigma = 13.5
 
-            # Vectorized 12-team CFP bracket across n_sims simulations
+            # Vectorized 12-team CFP bracket across n_sims simulations with rest-of-season uncertainty
+            sim_rtgs = _sim_projected_ratings(out, rtgs, "cfb", n_sims, rng, postseason_active=False)
+            sim_rows = np.arange(n_sims)
+
             # First round (higher seed hosts, +2.5 HCA): (8v9), (5v12), (6v11), (7v10)
             def play_idx(idx_a: np.ndarray, idx_b: np.ndarray, hca: float = 0.0) -> np.ndarray:
-                a_wins = sim_game_vec(rtgs[idx_a], rtgs[idx_b], sigma, hca=hca)
+                a_wins = sim_game_vec(sim_rtgs[sim_rows, idx_a], sim_rtgs[sim_rows, idx_b], sigma, hca=hca)
                 return np.where(a_wins, idx_a, idx_b)
 
             s = [np.full(n_sims, i, dtype=int) for i in range(12)]
@@ -1218,16 +1315,30 @@ def attach_championship_contenders(
             for i in range(12):
                 title_probs[str(teams[i])] = round((counts[i] / n_sims) * 100.0, 1)
     else:
-        field_size = 64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16)
+        field_size = 76 if len(seeded) >= 76 else (64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16))
         field = seeded.head(field_size)
         if len(field) == field_size:
             teams = field["Team"].to_numpy()
             rtgs = field["Power_Rating"].to_numpy()
             sigma = 11.2
+            sim_rtgs = _sim_projected_ratings(out, rtgs, "cbb", n_sims, rng, postseason_active=False)
+            sim_rows = np.arange(n_sims)[:, None]
+
+            if field_size == 76:
+                direct_slots = np.tile(np.arange(52, dtype=int), (n_sims, 1))
+                or_a = np.tile(np.arange(52, 76, 2, dtype=int), (n_sims, 1))
+                or_b = np.tile(np.arange(53, 76, 2, dtype=int), (n_sims, 1))
+                p_or = norm.cdf((sim_rtgs[sim_rows, or_a] - sim_rtgs[sim_rows, or_b]) / sigma)
+                or_winners = np.where(rng.random(p_or.shape) < p_or, or_a, or_b)
+                r64_slots = np.concatenate([direct_slots, or_winners], axis=1)
+                main_size = 64
+            else:
+                r64_slots = np.tile(np.arange(field_size, dtype=int), (n_sims, 1))
+                main_size = field_size
 
             # Standard bracket pairing order (1 vs 64, 32 vs 33, ...) so top seeds meet late
             order = [0]
-            while len(order) < field_size:
+            while len(order) < main_size:
                 nxt = []
                 m = len(order) * 2
                 for x in order:
@@ -1235,11 +1346,11 @@ def attach_championship_contenders(
                     nxt.append(m - 1 - x)
                 order = nxt
 
-            current = np.tile(np.array(order, dtype=int), (n_sims, 1))
+            current = r64_slots[:, np.array(order, dtype=int)]
             while current.shape[1] > 1:
                 a_idx = current[:, 0::2]
                 b_idx = current[:, 1::2]
-                p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+                p_a = norm.cdf((sim_rtgs[sim_rows, a_idx] - sim_rtgs[sim_rows, b_idx]) / sigma)
                 a_wins = rng.random(p_a.shape) < p_a
                 current = np.where(a_wins, a_idx, b_idx)
 
@@ -1424,9 +1535,20 @@ def build_top_upcoming_games(
 
     upcoming = []
     for g in raw_games:
+        status_str = str(get_any(g, ["status"], "")).strip().lower()
         h_pts = get_any(g, ["homePoints", "home_points", "homeScore"])
         a_pts = get_any(g, ["awayPoints", "away_points", "awayScore"])
-        if h_pts is not None and a_pts is not None:
+        is_completed = (
+            status_str in {"final", "completed"}
+            or bool(get_any(g, ["completed"], False))
+            or (
+                status_str not in {"scheduled", "pre", "upcoming", "tbd"}
+                and h_pts is not None
+                and a_pts is not None
+                and not (float(h_pts) == 0.0 and float(a_pts) == 0.0)
+            )
+        )
+        if is_completed:
             continue  # already completed
 
         dt_raw = get_any(g, ["startDate", "start_date", "date"])
@@ -1503,7 +1625,15 @@ def _parse_cfb_games(raw: list) -> tuple[pd.DataFrame, set[str]]:
     for g in raw:
         h_pts = get_any(g, ["homePoints", "home_points"])
         a_pts = get_any(g, ["awayPoints", "away_points"])
-        if h_pts is None or a_pts is None:
+        comp_flag = get_any(g, ["completed"])
+        status_low = str(get_any(g, ["status"], "")).strip().lower()
+        if (
+            h_pts is None
+            or a_pts is None
+            or comp_flag is False
+            or status_low in {"scheduled", "pre", "upcoming", "in_progress", "postponed", "cancelled", "tbd"}
+            or (float(h_pts) == 0.0 and float(a_pts) == 0.0)
+        ):
             continue
         h_team = str(get_any(g, ["homeTeam", "home_team"]))
         a_team = str(get_any(g, ["awayTeam", "away_team"]))
@@ -1607,7 +1737,15 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
         for g in raw:
             h_pts = get_any(g, ["homePoints", "homeScore"])
             a_pts = get_any(g, ["awayPoints", "awayScore"])
-            if h_pts is None or a_pts is None:
+            comp_flag = get_any(g, ["completed"])
+            status_low = str(get_any(g, ["status"], "")).strip().lower()
+            if (
+                h_pts is None
+                or a_pts is None
+                or comp_flag is False
+                or status_low in {"scheduled", "pre", "upcoming", "in_progress", "postponed", "cancelled", "tbd"}
+                or (float(h_pts) == 0.0 and float(a_pts) == 0.0)
+            ):
                 continue
             gid = get_any(g, ["id", "gameId"])
             h_periods = get_any(g, ["homePeriodPoints", "homeLineScores"], [])
@@ -1687,10 +1825,27 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     d1_ranks = attach_championship_contenders(d1_ranks, sport="cbb", postseason_status=cbb_postseason)
     d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
-    top_games = build_top_upcoming_games(cur_raw_cbb, d1_ranks, sport="cbb", window_days=2, limit=15)
-    today_str = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    now_et = datetime.now(ZoneInfo("America/New_York"))
+    today_str = now_et.strftime("%Y-%m-%d")
+    upcoming_raw_cbb = cur_raw_cbb
+    try:
+        up_start = (now_et - pd.Timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        up_end = (now_et + pd.Timedelta(days=4)).strftime("%Y-%m-%dT23:59:59Z")
+        fetched_up = api_get(
+            CBBD_BASE,
+            "/games",
+            api_key,
+            {"season": CBB_CURRENT_SEASON, "startDateRange": up_start, "endDateRange": up_end},
+        )
+        if isinstance(fetched_up, list) and fetched_up:
+            upcoming_raw_cbb = fetched_up
+            print(f"[info] Fetched {len(upcoming_raw_cbb)} scheduled/recent CBB games for Top Games window.")
+    except Exception as exc:
+        print(f"[warn] CBB upcoming date-range fetch failed ({exc}); falling back to season feed.")
+
+    top_games = build_top_upcoming_games(upcoming_raw_cbb, d1_ranks, sport="cbb", window_days=3, limit=15)
     bracket_info = build_bracket_and_bubble(d1_ranks, sport="cbb", postseason_status=cbb_postseason)
-    acc_info = update_accuracy_log("cbb", cur_raw_cbb, cur_d1_df, d1_ranks, Path("data/predictions_cbb.csv"))
+    acc_info = update_accuracy_log("cbb", upcoming_raw_cbb, cur_d1_df, d1_ranks, Path("data/predictions_cbb.csv"))
     hist_info = update_rank_history(d1_ranks, Path("data/history_cbb.csv"), today_str)
     extras = {"games": serialize_completed_games(cur_d1_df), "bracket": bracket_info, "accuracy": acc_info, "history": hist_info}
     return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games, extras
@@ -1700,7 +1855,7 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], dict, pd.D
     rng = np.random.default_rng(7)
     confs = ["SEC", "Big Ten", "Big 12", "ACC", "Big East"]
     cfb_teams = [(f"CFB Team {i:02d}", confs[i % 4]) for i in range(1, 33)]
-    cbb_teams = [(f"CBB Team {i:02d}", confs[i % 5]) for i in range(1, 69)]
+    cbb_teams = [(f"CBB Team {i:02d}", confs[i % 5]) for i in range(1, 85)]
 
     def sim_games(team_list, n_games, spread_sd, base_pts):
         strength = {t: rng.normal(0, 11) for t, _ in team_list}
@@ -1742,7 +1897,7 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], dict, pd.D
     cfb_r = attach_ap_poll(cfb_r, demo_cfb_ap)
     cfb_r = attach_rank_delta(cfb_r, Path("data/cfb_rankings.csv"))
 
-    cbb_sim = sim_games(cbb_teams, 540, 10.5, 72)
+    cbb_sim = sim_games(cbb_teams, 720, 10.5, 72)
     cbb_sim["is_ot"] = (rng.random(len(cbb_sim)) < 0.06).astype(int)
     cbb_sim["game_pace"] = rng.normal(68.0, 4.0, len(cbb_sim))
     cbb_r = compute_power_and_resume_rankings(
@@ -1832,7 +1987,7 @@ def render_html(
     cfb_fav_href = f"#team/cfb/{quote(str(cfb_fav['Team']), safe='')}"
     cbb_fav_href = f"#team/cbb/{quote(str(cbb_fav['Team']), safe='')}"
     cfb_fav_lbl = "CFB National Champion" if cfb_fav.get("Contender_Tier") == "Champion" else "CFB Title Favorite (12-Team CFP)"
-    cbb_fav_lbl = "CBB National Champion" if cbb_fav.get("Contender_Tier") == "Champion" else "CBB Title Favorite (64-Team Bracket)"
+    cbb_fav_lbl = "CBB National Champion" if cbb_fav.get("Contender_Tier") == "Champion" else "CBB Title Favorite (76-Team Bracket)"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -2162,7 +2317,7 @@ def render_html(
             <option value="Dark Horse">Dark Horses</option>
           </select>
           <select id="conf-cbb"><option value="">All Conferences</option></select>
-          <select id="limit-cbb"><option value="25">Top 25</option><option value="68">Top 68 (Tourney Field)</option><option value="999">All Teams</option></select>
+          <select id="limit-cbb"><option value="25">Top 25</option><option value="76">Top 76 (Tourney Field)</option><option value="999">All Teams</option></select>
         </div>
         <div class="table-wrap"><table id="table-cbb"></table></div>
       </div>
@@ -2174,7 +2329,7 @@ def render_html(
           <h3 id="bracket-heading" style="margin:0;">Projected &amp; Live Playoff Bracket</h3>
           <div style="display:flex;gap:8px;">
             <button class="back-btn" id="br-btn-cfb" type="button">CFB (12-Team CFP)</button>
-            <button class="back-btn" id="br-btn-cbb" type="button">CBB (64-Team Bracket)</button>
+            <button class="back-btn" id="br-btn-cbb" type="button">CBB (76-Team Bracket)</button>
           </div>
         </div>
         <div id="bracket-visual"></div>
@@ -2206,7 +2361,7 @@ def render_html(
         <div id="games-cfb"></div>
       </div>
       <div class="card">
-        <h3 style="margin-top:0;">Top Upcoming College Basketball Games (Next 48 Hours)</h3>
+        <h3 style="margin-top:0;">Top Upcoming College Basketball Games (Next 3 Days)</h3>
         <div id="games-cbb"></div>
       </div>
     </section>
@@ -2271,6 +2426,17 @@ def render_html(
     }}
     function normCdf(z) {{ return 0.5 * (1 + erf(z / Math.SQRT2)); }}
     function fmtSigned(v, d = 2) {{ return (v >= 0 ? "+" : "") + Number(v).toFixed(d); }}
+    function shortConf(c) {{
+      return ({{
+        "FBS Independents": "Ind.",
+        "Conference USA": "C-USA",
+        "Mountain West": "MWC",
+        "Mid-American": "MAC",
+        "American Athletic": "AAC",
+        "Missouri Valley": "MVC",
+        "Atlantic 10": "A-10",
+      }}[c] || c || "");
+    }}
     function deltaHtml(lbl) {{
       if (!lbl || lbl === "—") return `<span class="delta-flat">—</span>`;
       if (lbl.startsWith("↑")) return `<span class="delta-up">${{lbl}}</span>`;
@@ -2332,15 +2498,6 @@ def render_html(
         if (v > 0) return `<span class="delta-up">${{lbl}}</span>`;
         return `<span class="delta-down">${{lbl}}</span>`;
       }};
-      const shortConf = c => ({{
-        "FBS Independents": "Ind.",
-        "Conference USA": "C-USA",
-        "Mountain West": "MWC",
-        "Mid-American": "MAC",
-        "American Athletic": "AAC",
-        "Missouri Valley": "MVC",
-        "Atlantic 10": "A-10",
-      }}[c] || c);
       const head = `<thead><tr>
         <th title="Power Rank">Rk</th><th title="Resume Rank (Strength of Record)">Res</th><th title="AP Top 25 Poll">AP</th><th title="Model vs. AP Poll">vs AP</th>
         <th>Team</th><th title="Championship Contender Tier">Tier</th><th class="num" title="Simulated Title Odds">Title %</th>
@@ -2536,7 +2693,7 @@ def render_html(
     }}
 
     renderTopGames("games-cfb", DATA.cfb_up, "No upcoming FBS games in the next 7 days.");
-    renderTopGames("games-cbb", DATA.cbb_up, "No upcoming D-I basketball games in the next 48 hours.");
+    renderTopGames("games-cbb", DATA.cbb_up, "No upcoming D-I basketball games in the next 3 days.");
     renderConfTable("table-cfb-conf", DATA.cfb_conf);
     renderConfTable("table-cbb-conf", DATA.cbb_conf);
 
@@ -2908,7 +3065,7 @@ def render_html(
       document.getElementById("br-btn-cfb").style.borderColor = sport === "cfb" ? "var(--cfb)" : "";
       document.getElementById("br-btn-cbb").style.borderColor = sport === "cbb" ? "var(--cbb)" : "";
       const modeLbl = br.mode === "live" ? "Live Postseason" : "Projected";
-      document.getElementById("bracket-heading").textContent = `${{modeLbl}} ${{sport === "cfb" ? "12-Team CFP Bracket" : "64-Team March Madness Bracket"}}${{br.champion ? " — Champion: " + br.champion : ""}}`;
+      document.getElementById("bracket-heading").textContent = `${{modeLbl}} ${{sport === "cfb" ? "12-Team CFP Bracket" : "76-Team March Madness Bracket"}}${{br.champion ? " — Champion: " + br.champion : ""}}`;
 
       const blocks = br.blocks || [];
       const visHtml = `<div class="bracket-grid">` + blocks.map(blk => {{
