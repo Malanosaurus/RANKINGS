@@ -309,6 +309,500 @@ def serialize_completed_games(games_df: pd.DataFrame) -> list[dict]:
     return out
 
 
+def build_bracket_and_bubble(
+    df: pd.DataFrame,
+    sport: str,
+    postseason_status: dict | None = None,
+    n_sims: int = 2000,
+    seed: int = 42,
+) -> dict:
+    """
+    Build structured Bracket View data (round-by-round advancement probabilities +
+    projected/live matchups) and Bubble Watch cutline lists (Last Four In, First Four Out, Next Four Out).
+    """
+    if df is None or df.empty:
+        return {"mode": "projected", "champion": None, "rounds": [], "odds": [], "bubble": {"last_in": [], "first_out": [], "next_out": []}}
+
+    out = df.copy()
+    out["_seed_score"] = 0.5 * out["Rank"] + 0.5 * out["Resume_Rank"]
+    seeded = out.sort_values(["_seed_score", "Rank"]).reset_index(drop=True)
+    rng = np.random.default_rng(seed)
+
+    postseason_active = bool(postseason_status and postseason_status.get("active"))
+    champion = postseason_status.get("champion") if postseason_active else None
+    eliminated_set: set[str] = set(postseason_status.get("eliminated", set())) if postseason_active else set()
+    alive_set: set[str] = set(postseason_status.get("alive", set())) if postseason_active else set()
+    field_set: set[str] = set(postseason_status.get("field", set())) if postseason_active else set()
+
+    def team_brief(r: pd.Series, seed_num: int | None = None) -> dict:
+        t = str(r["Team"])
+        return {
+            "team": t,
+            "seed": seed_num,
+            "rank": int(r["Rank"]),
+            "res_rank": int(r["Resume_Rank"]),
+            "record": str(r["Record"]),
+            "conf": str(r["Conf"]),
+            "power": round(float(r["Power_Rating"]), 2),
+            "title_prob": round(float(r["Title_Prob"]), 1),
+            "tier": str(r["Contender_Tier"]),
+            "eliminated": bool(postseason_active and t not in alive_set),
+        }
+
+    # Bubble Watch cutline
+    if sport == "cfb":
+        cut = 12
+    else:
+        cut = 68 if len(seeded) >= 72 else min(len(seeded) - 4, 64)
+        cut = max(8, cut)
+
+    bubble = {
+        "cutline_label": "12-Team CFP Cutline" if sport == "cfb" else f"{cut}-Team NCAA Tournament Cutline",
+        "last_in": [team_brief(r, i + 1) for i, (_, r) in enumerate(seeded.iloc[max(0, cut - 4) : cut].iterrows(), start=max(0, cut - 4))],
+        "first_out": [team_brief(r, i + 1) for i, (_, r) in enumerate(seeded.iloc[cut : cut + 4].iterrows(), start=cut)],
+        "next_out": [team_brief(r, i + 1) for i, (_, r) in enumerate(seeded.iloc[cut + 4 : cut + 8].iterrows(), start=cut + 4)],
+    }
+
+    odds_rows: list[dict] = []
+    bracket_blocks: list[dict] = []
+
+    if sport == "cfb":
+        if postseason_active and len(field_set) >= 4:
+            field_df = seeded[seeded["Team"].isin(field_set)].copy().reset_index(drop=True)
+        else:
+            field_df = seeded.head(12).copy().reset_index(drop=True)
+
+        if len(field_df) >= 12 and not postseason_active:
+            teams = field_df["Team"].to_numpy()
+            rtgs = field_df["Power_Rating"].to_numpy()
+            sigma = 13.5
+
+            def play_idx(idx_a: np.ndarray, idx_b: np.ndarray, hca: float = 0.0) -> np.ndarray:
+                p_a = norm.cdf((rtgs[idx_a] - rtgs[idx_b] + hca) / sigma)
+                return np.where(rng.random(len(idx_a)) < p_a, idx_a, idx_b)
+
+            s = [np.full(n_sims, i, dtype=int) for i in range(12)]
+            w_89 = play_idx(s[7], s[8], hca=2.5)
+            w_512 = play_idx(s[4], s[11], hca=2.5)
+            w_611 = play_idx(s[5], s[10], hca=2.5)
+            w_710 = play_idx(s[6], s[9], hca=2.5)
+
+            qf_all = np.column_stack([s[0], s[1], s[2], s[3], w_89, w_512, w_611, w_710])
+            qf1 = play_idx(s[0], w_89)
+            qf2 = play_idx(s[3], w_512)
+            qf3 = play_idx(s[2], w_611)
+            qf4 = play_idx(s[1], w_710)
+            sf_all = np.column_stack([qf1, qf2, qf3, qf4])
+
+            sf1 = play_idx(qf1, qf2)
+            sf2 = play_idx(qf3, qf4)
+            fin_all = np.column_stack([sf1, sf2])
+            champs = play_idx(sf1, sf2)
+
+            qf_cnt = np.bincount(qf_all.ravel(), minlength=12)
+            sf_cnt = np.bincount(sf_all.ravel(), minlength=12)
+            fin_cnt = np.bincount(fin_all.ravel(), minlength=12)
+            ch_cnt = np.bincount(champs, minlength=12)
+
+            for i in range(12):
+                r = field_df.iloc[i]
+                odds_rows.append(
+                    {
+                        "seed": i + 1,
+                        "team": str(teams[i]),
+                        "record": str(r["Record"]),
+                        "rank": int(r["Rank"]),
+                        "eliminated": False,
+                        "p1": round((qf_cnt[i] / n_sims) * 100.0, 1),
+                        "p2": round((sf_cnt[i] / n_sims) * 100.0, 1),
+                        "p3": round((fin_cnt[i] / n_sims) * 100.0, 1),
+                        "title": round((ch_cnt[i] / n_sims) * 100.0, 1),
+                    }
+                )
+
+            def pair_obj(hi: int, lo: int, label: str, hca: float = 0.0) -> dict:
+                p_hi = round(float(norm.cdf((rtgs[hi] - rtgs[lo] + hca) / sigma)) * 100.0, 1)
+                return {
+                    "label": label,
+                    "a": team_brief(field_df.iloc[hi], hi + 1),
+                    "b": team_brief(field_df.iloc[lo], lo + 1),
+                    "p_a": p_hi,
+                }
+
+            bracket_blocks = [
+                {
+                    "title": "First-Round Byes (Seeds 1–4)",
+                    "type": "byes",
+                    "teams": [team_brief(field_df.iloc[i], i + 1) for i in range(4)],
+                },
+                {
+                    "title": "Projected First Round (Campus Sites)",
+                    "type": "matchups",
+                    "games": [
+                        pair_obj(7, 8, "8 vs 9 (Winner plays #1)", hca=2.5),
+                        pair_obj(4, 11, "5 vs 12 (Winner plays #4)", hca=2.5),
+                        pair_obj(5, 10, "6 vs 11 (Winner plays #3)", hca=2.5),
+                        pair_obj(6, 9, "7 vs 10 (Winner plays #2)", hca=2.5),
+                    ],
+                },
+            ]
+        else:
+            # Live postseason CFP view: show actual alive/eliminated field + scheduled matchups
+            for i, (_, r) in enumerate(field_df.iterrows()):
+                t = str(r["Team"])
+                is_elim = t not in alive_set
+                tp = float(r["Title_Prob"])
+                odds_rows.append(
+                    {
+                        "seed": i + 1,
+                        "team": t,
+                        "record": str(r["Record"]),
+                        "rank": int(r["Rank"]),
+                        "eliminated": is_elim,
+                        "p1": 0.0 if is_elim else min(100.0, round(tp * 2.4, 1) if len(alive_set) > 4 else 100.0),
+                        "p2": 0.0 if is_elim else min(100.0, round(tp * 1.8, 1) if len(alive_set) > 2 else 100.0),
+                        "p3": 0.0 if is_elim else (100.0 if len(alive_set) <= 2 else min(100.0, round(tp * 1.4, 1))),
+                        "title": round(tp, 1),
+                    }
+                )
+            sched_cards = []
+            rmap = {str(r["Team"]): r for _, r in out.iterrows()}
+            for g in (postseason_status.get("scheduled_games") or []):
+                h, a = g.get("home"), g.get("away")
+                if h in rmap and a in rmap:
+                    hca = 2.5 if not g.get("neutral", True) else 0.0
+                    p_h = round(float(norm.cdf((float(rmap[h]["Power_Rating"]) - float(rmap[a]["Power_Rating"]) + hca) / 13.5)) * 100.0, 1)
+                    sched_cards.append(
+                        {
+                            "label": "Live CFP Matchup",
+                            "a": team_brief(rmap[h]),
+                            "b": team_brief(rmap[a]),
+                            "p_a": p_h,
+                        }
+                    )
+            bracket_blocks = [
+                {
+                    "title": f"Still Alive ({len(alive_set)} Teams)",
+                    "type": "byes",
+                    "teams": [team_brief(r) for _, r in field_df.iterrows() if str(r["Team"]) in alive_set],
+                },
+            ]
+            if sched_cards:
+                bracket_blocks.append({"title": "Upcoming CFP Matchups", "type": "matchups", "games": sched_cards})
+    else:
+        field_size = 64 if len(seeded) >= 64 else (32 if len(seeded) >= 32 else 16)
+        if postseason_active and len(field_set) >= 16:
+            field_df = seeded[seeded["Team"].isin(field_set)].head(field_size).copy().reset_index(drop=True)
+        else:
+            field_df = seeded.head(field_size).copy().reset_index(drop=True)
+
+        if len(field_df) == field_size and not postseason_active:
+            teams = field_df["Team"].to_numpy()
+            rtgs = field_df["Power_Rating"].to_numpy()
+            sigma = 11.2
+
+            order = [0]
+            while len(order) < field_size:
+                nxt = []
+                m = len(order) * 2
+                for x in order:
+                    nxt.append(x)
+                    nxt.append(m - 1 - x)
+                order = nxt
+
+            current = np.tile(np.array(order, dtype=int), (n_sims, 1))
+            round_counts: dict[int, np.ndarray] = {}
+            while current.shape[1] > 1:
+                a_idx = current[:, 0::2]
+                b_idx = current[:, 1::2]
+                p_a = norm.cdf((rtgs[a_idx] - rtgs[b_idx]) / sigma)
+                a_wins = rng.random(p_a.shape) < p_a
+                current = np.where(a_wins, a_idx, b_idx)
+                round_counts[current.shape[1]] = np.bincount(current.ravel(), minlength=field_size)
+
+            s16_cnt = round_counts.get(16, np.zeros(field_size))
+            e8_cnt = round_counts.get(8, np.zeros(field_size))
+            f4_cnt = round_counts.get(4, np.zeros(field_size))
+            fin_cnt = round_counts.get(2, np.zeros(field_size))
+            ch_cnt = round_counts.get(1, np.zeros(field_size))
+
+            for i in range(field_size):
+                r = field_df.iloc[i]
+                seed_line = (i // 4) + 1
+                odds_rows.append(
+                    {
+                        "seed": seed_line,
+                        "team": str(teams[i]),
+                        "record": str(r["Record"]),
+                        "rank": int(r["Rank"]),
+                        "eliminated": False,
+                        "p1": round((s16_cnt[i] / n_sims) * 100.0, 1),
+                        "p2": round((e8_cnt[i] / n_sims) * 100.0, 1),
+                        "p3": round((f4_cnt[i] / n_sims) * 100.0, 1),
+                        "p4": round((fin_cnt[i] / n_sims) * 100.0, 1),
+                        "title": round((ch_cnt[i] / n_sims) * 100.0, 1),
+                    }
+                )
+
+            # Build 4 Regions (East, West, South, Midwest) via S-curve
+            region_names = ["East Region", "West Region", "South Region", "Midwest Region"]
+            n_reg = 4
+            per_reg = field_size // n_reg
+            for r_i in range(n_reg):
+                reg_indices = []
+                for line in range(per_reg):
+                    pos = (line * 4 + r_i) if (line % 2 == 0) else (line * 4 + (3 - r_i))
+                    if pos < field_size:
+                        reg_indices.append(pos)
+                games = []
+                for m_i in range(len(reg_indices) // 2):
+                    hi = reg_indices[m_i]
+                    lo = reg_indices[len(reg_indices) - 1 - m_i]
+                    p_hi = round(float(norm.cdf((rtgs[hi] - rtgs[lo]) / sigma)) * 100.0, 1)
+                    games.append(
+                        {
+                            "label": f"#{m_i + 1} vs #{len(reg_indices) - m_i}",
+                            "a": team_brief(field_df.iloc[hi], m_i + 1),
+                            "b": team_brief(field_df.iloc[lo], len(reg_indices) - m_i),
+                            "p_a": p_hi,
+                        }
+                    )
+                bracket_blocks.append({"title": region_names[r_i], "type": "matchups", "games": games})
+        else:
+            for i, (_, r) in enumerate(field_df.iterrows()):
+                t = str(r["Team"])
+                is_elim = t not in alive_set
+                tp = float(r["Title_Prob"])
+                odds_rows.append(
+                    {
+                        "seed": (i // 4) + 1,
+                        "team": t,
+                        "record": str(r["Record"]),
+                        "rank": int(r["Rank"]),
+                        "eliminated": is_elim,
+                        "p1": 0.0 if is_elim else min(100.0, round(tp * 4.0, 1) if len(alive_set) > 16 else 100.0),
+                        "p2": 0.0 if is_elim else min(100.0, round(tp * 3.0, 1) if len(alive_set) > 8 else 100.0),
+                        "p3": 0.0 if is_elim else min(100.0, round(tp * 2.2, 1) if len(alive_set) > 4 else 100.0),
+                        "p4": 0.0 if is_elim else min(100.0, round(tp * 1.5, 1) if len(alive_set) > 2 else 100.0),
+                        "title": round(tp, 1),
+                    }
+                )
+            bracket_blocks = [
+                {
+                    "title": f"Still Alive ({len(alive_set)} Teams)",
+                    "type": "byes",
+                    "teams": [team_brief(r) for _, r in field_df.iterrows() if str(r["Team"]) in alive_set],
+                }
+            ]
+
+    odds_rows.sort(key=lambda x: (-x["title"], x["rank"]))
+    return {
+        "mode": "live" if postseason_active else "projected",
+        "champion": champion,
+        "blocks": bracket_blocks,
+        "odds": odds_rows,
+        "bubble": bubble,
+    }
+
+
+def update_accuracy_log(
+    sport: str,
+    raw_games: list[dict],
+    completed_df: pd.DataFrame,
+    rankings_df: pd.DataFrame,
+    log_path: Path,
+) -> dict:
+    """
+    Persist out-of-sample upcoming game predictions in data/predictions_<sport>.csv,
+    auto-grade them once final scores appear, and return a live accuracy scorecard.
+    """
+    cols = ["game_key", "date", "home", "away", "pred_winner", "win_prob", "proj_margin", "actual_winner", "correct", "upset_call"]
+    if log_path.exists():
+        try:
+            log_df = pd.read_csv(log_path, dtype={"game_key": str, "date": str, "home": str, "away": str, "pred_winner": str, "actual_winner": object, "correct": object})
+            for c in cols:
+                if c not in log_df.columns:
+                    log_df[c] = ""
+            log_df = log_df[cols].copy()
+        except Exception:
+            log_df = pd.DataFrame(columns=cols)
+    else:
+        log_df = pd.DataFrame(columns=cols)
+
+    # 1. Grade any ungraded logged games against completed_df
+    if not log_df.empty and completed_df is not None and not completed_df.empty:
+        comp_lookup: dict[tuple[str, str], list[tuple[pd.Timestamp, str]]] = {}
+        for _, r in completed_df.iterrows():
+            h, a = str(r["home_team"]), str(r["away_team"])
+            hs, as_ = float(r["home_score"]), float(r["away_score"])
+            if hs == as_:
+                continue
+            win = h if hs > as_ else a
+            comp_lookup.setdefault((h, a), []).append((pd.Timestamp(r["game_date"]), win))
+
+        for idx, row in log_df.iterrows():
+            if pd.notna(row["actual_winner"]) and str(row["actual_winner"]).strip() != "":
+                continue
+            key = (str(row["home"]), str(row["away"]))
+            if key not in comp_lookup:
+                continue
+            try:
+                log_dt = pd.Timestamp(str(row["date"]))
+            except Exception:
+                continue
+            for c_dt, winner in comp_lookup[key]:
+                if abs((c_dt - log_dt).days) <= 2:
+                    log_df.at[idx, "actual_winner"] = winner
+                    log_df.at[idx, "correct"] = 1 if winner == str(row["pred_winner"]) else 0
+                    break
+
+    # 2. Log upcoming games (before kickoff/tipoff)
+    existing_keys = set(log_df["game_key"].astype(str)) if not log_df.empty else set()
+    rtg_map = {str(r["Team"]): float(r["Power_Rating"]) for _, r in rankings_df.iterrows()}
+    rank_map = {str(r["Team"]): int(r["Rank"]) for _, r in rankings_df.iterrows()}
+    hca = 2.5 if sport == "cfb" else 3.0
+    sigma = 13.5 if sport == "cfb" else 11.2
+    window_days = 7 if sport == "cfb" else 3
+    now_et = datetime.now(ZoneInfo("America/New_York"))
+    cutoff = now_et + pd.Timedelta(days=window_days)
+
+    new_rows = []
+    for g in (raw_games or []):
+        h_pts = get_any(g, ["homePoints", "home_points", "homeScore"])
+        a_pts = get_any(g, ["awayPoints", "away_points", "awayScore"])
+        if h_pts is not None and a_pts is not None:
+            continue
+        dt_raw = get_any(g, ["startDate", "start_date", "date"])
+        if not dt_raw:
+            continue
+        try:
+            dt = pd.to_datetime(dt_raw, utc=True).tz_convert("America/New_York")
+        except Exception:
+            continue
+        if dt < now_et - pd.Timedelta(hours=1) or dt > cutoff:
+            continue
+        h = str(get_any(g, ["homeTeam", "home_team", "home"], "")).strip()
+        a = str(get_any(g, ["awayTeam", "away_team", "away"], "")).strip()
+        if h not in rtg_map or a not in rtg_map:
+            continue
+        d_str = dt.strftime("%Y-%m-%d")
+        gkey = f"{d_str}|{h}|{a}"
+        if gkey in existing_keys:
+            continue
+        neutral = bool(get_any(g, ["neutralSite", "neutral_site"], False))
+        margin = rtg_map[h] - rtg_map[a] + (0.0 if neutral else hca)
+        p_home = float(norm.cdf(margin / sigma))
+        pred_w = h if margin >= 0 else a
+        wp = round(max(p_home, 1.0 - p_home) * 100.0, 1)
+        # Upset call: predicting the worse-ranked (higher rank number) team or road underdog
+        upset_call = int((pred_w == a and not neutral) or (rank_map[pred_w] > rank_map[a if pred_w == h else h]))
+        new_rows.append(
+            {
+                "game_key": gkey,
+                "date": d_str,
+                "home": h,
+                "away": a,
+                "pred_winner": pred_w,
+                "win_prob": wp,
+                "proj_margin": round(abs(margin), 1),
+                "actual_winner": "",
+                "correct": "",
+                "upset_call": upset_call,
+            }
+        )
+        existing_keys.add(gkey)
+
+    if new_rows:
+        new_df = pd.DataFrame(new_rows)
+        log_df = new_df if log_df.empty else pd.concat([log_df, new_df], ignore_index=True)
+
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_df.to_csv(log_path, index=False)
+
+    graded = log_df[log_df["actual_winner"].astype(str).str.strip().ne("") & log_df["actual_winner"].notna()].copy()
+    pending = log_df[log_df["actual_winner"].astype(str).str.strip().eq("") | log_df["actual_winner"].isna()].copy()
+
+    total = len(graded)
+    if total > 0:
+        graded["correct_num"] = pd.to_numeric(graded["correct"], errors="coerce").fillna(0).astype(int)
+        graded["wp_num"] = pd.to_numeric(graded["win_prob"], errors="coerce").fillna(50.0)
+        graded["upset_num"] = pd.to_numeric(graded["upset_call"], errors="coerce").fillna(0).astype(int)
+        correct = int(graded["correct_num"].sum())
+        pct = round((correct / total) * 100.0, 1)
+        hc = graded[graded["wp_num"] >= 65.0]
+        hc_w = int(hc["correct_num"].sum()) if len(hc) else 0
+        hc_l = int(len(hc) - hc_w)
+        up = graded[graded["upset_num"] == 1]
+        up_w = int(up["correct_num"].sum()) if len(up) else 0
+        up_l = int(len(up) - up_w)
+        brier = round(float(((graded["wp_num"] / 100.0 - graded["correct_num"]) ** 2).mean()), 4)
+        recent_graded = graded.sort_values("date", ascending=False).head(15)[
+            ["date", "home", "away", "pred_winner", "win_prob", "actual_winner", "correct_num"]
+        ].rename(columns={"correct_num": "correct"}).to_dict(orient="records")
+    else:
+        correct, pct, hc_w, hc_l, up_w, up_l, brier = 0, 0.0, 0, 0, 0, 0, None
+        recent_graded = []
+
+    upcoming_logged = pending.sort_values("date", ascending=True).head(12)[
+        ["date", "home", "away", "pred_winner", "win_prob", "proj_margin"]
+    ].to_dict(orient="records") if not pending.empty else []
+
+    return {
+        "total": total,
+        "correct": correct,
+        "wrong": total - correct,
+        "pct": pct,
+        "hc_w": hc_w,
+        "hc_l": hc_l,
+        "up_w": up_w,
+        "up_l": up_l,
+        "brier": brier,
+        "pending_count": len(pending),
+        "recent_graded": recent_graded,
+        "upcoming_logged": upcoming_logged,
+    }
+
+
+def update_rank_history(df: pd.DataFrame, hist_path: Path, date_str: str, max_dates: int = 90) -> dict:
+    """
+    Append/replace today's snapshot in data/history_<sport>.csv and return a compact
+    per-team rank & title-odds trend series for Team Stats & Resume pages.
+    """
+    cols = ["date", "Team", "Rank", "Title_Prob"]
+    today_df = df[["Team", "Rank", "Title_Prob"]].copy()
+    today_df.insert(0, "date", date_str)
+
+    if hist_path.exists():
+        try:
+            old_df = pd.read_csv(hist_path)
+            old_df = old_df[old_df["date"].astype(str) != date_str]
+            hist_df = pd.concat([old_df[cols], today_df], ignore_index=True)
+        except Exception:
+            hist_df = today_df
+    else:
+        hist_df = today_df
+
+    dates = sorted(hist_df["date"].astype(str).unique())[-max_dates:]
+    hist_df = hist_df[hist_df["date"].astype(str).isin(dates)].copy()
+    hist_path.parent.mkdir(parents=True, exist_ok=True)
+    hist_df.to_csv(hist_path, index=False)
+
+    # Keep teams that ever ranked top 60 or had title odds > 0 (keeps index.html fast)
+    keep_teams = set(
+        hist_df[(pd.to_numeric(hist_df["Rank"], errors="coerce") <= 60) | (pd.to_numeric(hist_df["Title_Prob"], errors="coerce") > 0)]["Team"].astype(str)
+    )
+    sub = hist_df[hist_df["Team"].astype(str).isin(keep_teams)]
+    date_idx = {d: i for i, d in enumerate(dates)}
+    teams_map: dict[str, list[list]] = {}
+    for team, grp in sub.groupby("Team"):
+        pts = []
+        for _, r in grp.sort_values("date").iterrows():
+            pts.append([date_idx[str(r["date"])], int(r["Rank"]), round(float(r["Title_Prob"]), 1)])
+        teams_map[str(team)] = pts
+
+    return {"dates": dates, "teams": teams_map}
+
+
 def attach_cfb_advanced_efficiency(df: pd.DataFrame, api_key: str) -> pd.DataFrame:
     out = df.copy()
     off_map: dict[str, float] = {}
@@ -1032,7 +1526,7 @@ def _parse_cfb_games(raw: list) -> tuple[pd.DataFrame, set[str]]:
     return pd.DataFrame(rows), fbs_teams
 
 
-def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
+def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], dict]:
     global CFB_YEAR
     raw = api_get(CFBD_BASE, "/games", api_key, {"year": CFB_YEAR, "classification": "fbs", "seasonType": "both"})
     cur_df, fbs_teams = _parse_cfb_games(raw)
@@ -1086,10 +1580,15 @@ def fetch_cfb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     fbs_ranks = attach_ap_poll(fbs_ranks, fetch_cfb_ap_poll(api_key))
     fbs_ranks = attach_rank_delta(fbs_ranks, Path("data/cfb_rankings.csv"))
     top_games = build_top_upcoming_games(raw, fbs_ranks, sport="cfb", window_days=7, limit=15)
-    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3), top_games, serialize_completed_games(cur_df)
+    today_str = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    bracket_info = build_bracket_and_bubble(fbs_ranks, sport="cfb", postseason_status=cfb_postseason)
+    acc_info = update_accuracy_log("cfb", raw, cur_df, fbs_ranks, Path("data/predictions_cfb.csv"))
+    hist_info = update_rank_history(fbs_ranks, Path("data/history_cfb.csv"), today_str)
+    extras = {"games": serialize_completed_games(cur_df), "bracket": bracket_info, "accuracy": acc_info, "history": hist_info}
+    return fbs_ranks, rank_conferences(fbs_ranks, min_teams=3), top_games, extras
 
 
-def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
+def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[dict], dict]:
     global CBB_CURRENT_SEASON, CBB_PRIOR_SEASON
     def load_season(season: int) -> pd.DataFrame:
         raw = api_get(CBBD_BASE, "/games", api_key, {"season": season})
@@ -1189,10 +1688,15 @@ def fetch_cbb_rankings(api_key: str) -> tuple[pd.DataFrame, pd.DataFrame, list[d
     d1_ranks = attach_ap_poll(d1_ranks, fetch_cbb_ap_poll(api_key))
     d1_ranks = attach_rank_delta(d1_ranks, Path("data/cbb_rankings.csv"))
     top_games = build_top_upcoming_games(cur_raw_cbb, d1_ranks, sport="cbb", window_days=2, limit=15)
-    return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games, serialize_completed_games(cur_d1_df)
+    today_str = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    bracket_info = build_bracket_and_bubble(d1_ranks, sport="cbb", postseason_status=cbb_postseason)
+    acc_info = update_accuracy_log("cbb", cur_raw_cbb, cur_d1_df, d1_ranks, Path("data/predictions_cbb.csv"))
+    hist_info = update_rank_history(d1_ranks, Path("data/history_cbb.csv"), today_str)
+    extras = {"games": serialize_completed_games(cur_d1_df), "bracket": bracket_info, "accuracy": acc_info, "history": hist_info}
+    return d1_ranks, rank_conferences(d1_ranks, min_teams=5), top_games, extras
 
 
-def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict], pd.DataFrame, pd.DataFrame, list[dict], list[dict]]:
+def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], dict, pd.DataFrame, pd.DataFrame, list[dict], dict]:
     rng = np.random.default_rng(7)
     confs = ["SEC", "Big Ten", "Big 12", "ACC", "Big East"]
     cfb_teams = [(f"CFB Team {i:02d}", confs[i % 4]) for i in range(1, 33)]
@@ -1273,7 +1777,20 @@ def make_demo_data() -> tuple[pd.DataFrame, pd.DataFrame, list[dict], list[dict]
     ]
     cfb_up = build_top_upcoming_games(demo_cfb_raw, cfb_r, sport="cfb", window_days=7, limit=15)
     cbb_up = build_top_upcoming_games(demo_cbb_raw, cbb_r, sport="cbb", window_days=2, limit=15)
-    return cfb_r, rank_conferences(cfb_r, min_teams=3), cfb_up, serialize_completed_games(cfb_sim), cbb_r, rank_conferences(cbb_r, min_teams=3), cbb_up, serialize_completed_games(cbb_sim)
+    today_str = datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    cfb_extras = {
+        "games": serialize_completed_games(cfb_sim),
+        "bracket": build_bracket_and_bubble(cfb_r, sport="cfb"),
+        "accuracy": update_accuracy_log("cfb", demo_cfb_raw, cfb_sim, cfb_r, Path("/tmp/demo_predictions_cfb.csv")),
+        "history": update_rank_history(cfb_r, Path("/tmp/demo_history_cfb.csv"), today_str),
+    }
+    cbb_extras = {
+        "games": serialize_completed_games(cbb_sim),
+        "bracket": build_bracket_and_bubble(cbb_r, sport="cbb"),
+        "accuracy": update_accuracy_log("cbb", demo_cbb_raw, cbb_sim, cbb_r, Path("/tmp/demo_predictions_cbb.csv")),
+        "history": update_rank_history(cbb_r, Path("/tmp/demo_history_cbb.csv"), today_str),
+    }
+    return cfb_r, rank_conferences(cfb_r, min_teams=3), cfb_up, cfb_extras, cbb_r, rank_conferences(cbb_r, min_teams=3), cbb_up, cbb_extras
 
 
 def render_html(
@@ -1284,19 +1801,27 @@ def render_html(
     cbb_conf: pd.DataFrame,
     cbb_up: list[dict],
     updated_label: str,
-    cfb_games: list[dict] | None = None,
-    cbb_games: list[dict] | None = None,
+    cfb_extras: dict | None = None,
+    cbb_extras: dict | None = None,
 ) -> str:
+    cfb_ex = cfb_extras or {}
+    cbb_ex = cbb_extras or {}
     payload = {
         "updated": updated_label,
         "cfb": cfb_df.to_dict(orient="records"),
         "cfb_conf": cfb_conf.to_dict(orient="records"),
         "cfb_up": cfb_up,
-        "cfb_games": cfb_games or [],
+        "cfb_games": cfb_ex.get("games", []),
+        "cfb_bracket": cfb_ex.get("bracket", {}),
+        "cfb_acc": cfb_ex.get("accuracy", {}),
+        "cfb_hist": cfb_ex.get("history", {"dates": [], "teams": {}}),
         "cbb": cbb_df.to_dict(orient="records"),
         "cbb_conf": cbb_conf.to_dict(orient="records"),
         "cbb_up": cbb_up,
-        "cbb_games": cbb_games or [],
+        "cbb_games": cbb_ex.get("games", []),
+        "cbb_bracket": cbb_ex.get("bracket", {}),
+        "cbb_acc": cbb_ex.get("accuracy", {}),
+        "cbb_hist": cbb_ex.get("history", {"dates": [], "teams": {}}),
     }
     data_json = json.dumps(payload, ensure_ascii=False)
 
@@ -1336,7 +1861,7 @@ def render_html(
       --radius: 14px;
     }}
     @media (prefers-color-scheme: dark) {{
-      :root {{
+      :root:not([data-theme="light"]) {{
         --bg: #0b1120;
         --surface: #111827;
         --surface-alt: #1e293b;
@@ -1354,6 +1879,24 @@ def render_html(
         --blue-bg: #172554;
         --blue-ink: #93c5fd;
       }}
+    }}
+    :root[data-theme="dark"] {{
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #263244;
+      --cfb: #60a5fa;
+      --cbb: #2dd4bf;
+      --up: #4ade80;
+      --down: #f87171;
+      --gold-bg: #451a03;
+      --gold-ink: #fcd34d;
+      --green-bg: #052e16;
+      --green-ink: #86efac;
+      --blue-bg: #172554;
+      --blue-ink: #93c5fd;
     }}
     * {{ box-sizing: border-box; }}
     body {{
@@ -1478,6 +2021,29 @@ def render_html(
     .resume-lines {{ font-size: 0.83rem; line-height: 1.5; color: var(--text); }}
     .resume-lines div {{ margin-bottom: 4px; }}
     .resume-muted {{ color: var(--muted); font-size: 0.8rem; }}
+    .header-actions {{ display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }}
+    .theme-btn {{ padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; }}
+    .theme-btn:hover {{ border-color: var(--cfb); }}
+    .star-btn {{ background: none; border: none; cursor: pointer; font-size: 0.92rem; padding: 0 4px 0 0; color: var(--muted); line-height: 1; vertical-align: middle; }}
+    .star-btn.pinned {{ color: #eab308; }}
+    .star-btn:hover {{ color: #eab308; }}
+    .pinned-strip {{ background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 16px; display: none; }}
+    .pinned-strip.active {{ display: block; }}
+    .pinned-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-top: 8px; }}
+    .pinned-card {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; position: relative; }}
+    .pinned-remove {{ position: absolute; top: 8px; right: 8px; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.9rem; }}
+    .pinned-remove:hover {{ color: var(--down); }}
+    .bracket-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 16px; }}
+    .bracket-box {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }}
+    .bracket-match {{ background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; margin-bottom: 8px; font-size: 0.84rem; }}
+    .bracket-row {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 0; }}
+    .bracket-elim {{ opacity: 0.5; text-decoration: line-through; }}
+    .bubble-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }}
+    .bubble-col {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 13px 15px; }}
+    .bubble-item {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.84rem; }}
+    .bubble-item:last-child {{ border-bottom: none; }}
+    .trend-wrap {{ background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }}
+    .trend-svg {{ width: 100%; height: 150px; display: block; }}
     footer {{ margin-top: 28px; text-align: center; color: var(--muted); font-size: 0.82rem; }}
   </style>
 </head>
@@ -1488,7 +2054,10 @@ def render_html(
         <h1>College Sports Power, Resume &amp; Title Rankings</h1>
         <div class="sub">Opponent-Adjusted SRS + Net Efficiency + Elo &middot; AP Poll Diff &middot; 2,000-Sim Title Odds</div>
       </div>
-      <div class="badge">Last updated: {updated_label}</div>
+      <div class="header-actions">
+        <button id="theme-toggle" class="theme-btn" type="button" title="Toggle light/dark mode">&#9790; Dark</button>
+        <div class="badge">Last updated: {updated_label}</div>
+      </div>
     </header>
 
     <div class="kpis">
@@ -1519,12 +2088,16 @@ def render_html(
     </div>
 
     <section id="detail-view" class="detail-page"></section>
+    <div id="pinned-strip" class="pinned-strip"></div>
+
     <div id="main-dashboard">
 
     <div class="tabs" role="tablist">
       <button class="tab-btn active" data-tab="cfb">Football (FBS)</button>
       <button class="tab-btn" data-tab="cbb">Basketball (D-I)</button>
+      <button class="tab-btn" data-tab="bracket">Bracket &amp; Bubble</button>
       <button class="tab-btn" data-tab="games">Top Games</button>
+      <button class="tab-btn" data-tab="accuracy">Model Accuracy</button>
       <button class="tab-btn" data-tab="conf">Conference Rankings</button>
       <button class="tab-btn" data-tab="sim">Matchup Simulator</button>
     </div>
@@ -1592,6 +2165,38 @@ def render_html(
           <select id="limit-cbb"><option value="25">Top 25</option><option value="68">Top 68 (Tourney Field)</option><option value="999">All Teams</option></select>
         </div>
         <div class="table-wrap"><table id="table-cbb"></table></div>
+      </div>
+    </section>
+
+    <section id="panel-bracket" class="panel">
+      <div class="card">
+        <div class="detail-topbar" style="margin-bottom:10px;">
+          <h3 id="bracket-heading" style="margin:0;">Projected &amp; Live Playoff Bracket</h3>
+          <div style="display:flex;gap:8px;">
+            <button class="back-btn" id="br-btn-cfb" type="button">CFB (12-Team CFP)</button>
+            <button class="back-btn" id="br-btn-cbb" type="button">CBB (64-Team Bracket)</button>
+          </div>
+        </div>
+        <div id="bracket-visual"></div>
+      </div>
+      <div class="card">
+        <h3 id="bubble-heading" style="margin-top:0;">Bubble Watch &amp; Cutline</h3>
+        <div id="bubble-visual"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Round-by-Round Advancement Odds</h3>
+        <div class="table-wrap"><table id="bracket-odds-table"></table></div>
+      </div>
+    </section>
+
+    <section id="panel-accuracy" class="panel">
+      <div class="card">
+        <h3 style="margin-top:0;">College Football (FBS) &mdash; Live Pick Accuracy</h3>
+        <div id="acc-cfb"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Men's College Basketball (D-I) &mdash; Live Pick Accuracy</h3>
+        <div id="acc-cbb"></div>
       </div>
     </section>
 
@@ -1747,7 +2352,7 @@ def render_html(
         <td><span class="pill">#${{r.Resume_Rank}}</span></td>
         <td>${{r.AP_Rank ? `<span class="pill">#${{r.AP_Rank}}</span>` : `<span style="color:var(--muted)">UR</span>`}}</td>
         <td>${{vsApHtml(r.vs_AP, r.vs_AP_Label)}}</td>
-        <td><a class="team-link" href="#team/${{sport}}/${{encodeURIComponent(r.Team)}}">${{r.Team}}</a></td>
+        <td>${{starBtnHtml(sport, r.Team)}}<a class="team-link" href="#team/${{sport}}/${{encodeURIComponent(r.Team)}}">${{r.Team}}</a></td>
         <td>${{tierHtml(r.Contender_Tier)}}</td>
         <td class="num"><strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></td>
         <td style="color:var(--muted)" title="${{r.Conf}}">${{shortConf(r.Conf)}}</td>
@@ -2035,7 +2640,7 @@ def render_html(
           <div class="contender-head">
             <div>
               <div style="font-size:0.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.04em;font-weight:600;">${{sportLabel}} &middot; ${{t.Conf}}</div>
-              <h2 style="margin:4px 0 0;font-size:1.45rem;">${{t.Team}} <span style="font-weight:500;color:var(--muted);font-size:1.05rem;">(${{t.Record}})</span></h2>
+              <h2 style="margin:4px 0 0;font-size:1.45rem;">${{starBtnHtml(sport, t.Team)}}${{t.Team}} <span style="font-weight:500;color:var(--muted);font-size:1.05rem;">(${{t.Record}})</span></h2>
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
               ${{tierHtml(t.Contender_Tier)}}
@@ -2058,6 +2663,11 @@ def render_html(
             <div><strong>Best Wins:</strong> ${{bestWinsHtml}}</div>
             <div><strong>Losses:</strong> ${{lossesHtml}}</div>
           </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin-top:0;">Season Rank &amp; Title Odds Trend</h3>
+          ${{renderTrendChartHtml(sport, t.Team)}}
         </div>
 
         <div class="card">
@@ -2158,6 +2768,244 @@ def render_html(
         mainDash.style.display = "block";
       }}
     }}
+    // --- Dark Mode Toggle ---
+    function applyTheme(theme) {{
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-toggle");
+      if (theme === "dark" || theme === "light") {{
+        root.setAttribute("data-theme", theme);
+      }} else {{
+        root.removeAttribute("data-theme");
+      }}
+      const isDark = theme === "dark" || (!theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      if (btn) btn.innerHTML = isDark ? "&#9728; Light" : "&#9790; Dark";
+    }}
+    applyTheme(localStorage.getItem("rankings_theme") || "");
+    document.getElementById("theme-toggle").addEventListener("click", () => {{
+      const cur = document.documentElement.getAttribute("data-theme");
+      const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const next = (cur === "dark" || (!cur && sysDark)) ? "light" : "dark";
+      localStorage.setItem("rankings_theme", next);
+      applyTheme(next);
+    }});
+
+    // --- Pinned Favorite Teams (localStorage) ---
+    function getPins() {{
+      try {{
+        const raw = JSON.parse(localStorage.getItem("rankings_pins") || "{{}}");
+        return {{ cfb: Array.isArray(raw.cfb) ? raw.cfb : [], cbb: Array.isArray(raw.cbb) ? raw.cbb : [] }};
+      }} catch {{ return {{ cfb: [], cbb: [] }}; }}
+    }}
+    function savePins(pins) {{
+      localStorage.setItem("rankings_pins", JSON.stringify(pins));
+    }}
+    function isPinned(sport, team) {{
+      return getPins()[sport].includes(team);
+    }}
+    function starBtnHtml(sport, team) {{
+      const pinned = isPinned(sport, team);
+      const safeTeam = team.replace(/"/g, "&quot;");
+      return `<button class="star-btn ${{pinned ? "pinned" : ""}}" type="button" data-pin-sport="${{sport}}" data-pin-team="${{safeTeam}}" title="${{pinned ? "Unpin team" : "Pin to My Teams"}}">${{pinned ? "&#9733;" : "&#9734;"}}</button>`;
+    }}
+    function togglePin(sport, team) {{
+      const pins = getPins();
+      const idx = pins[sport].indexOf(team);
+      if (idx >= 0) pins[sport].splice(idx, 1);
+      else pins[sport].push(team);
+      savePins(pins);
+      renderPinnedStrip();
+      renderTeamTable("cfb", "var(--cfb)");
+      renderTeamTable("cbb", "var(--cbb)");
+      if (window.location.hash.startsWith("#team/")) handleRoute();
+    }}
+    document.addEventListener("click", e => {{
+      const btn = e.target.closest("[data-pin-sport]");
+      if (btn) {{
+        e.preventDefault();
+        togglePin(btn.dataset.pinSport, btn.dataset.pinTeam);
+      }}
+    }});
+
+    function renderPinnedStrip() {{
+      const el = document.getElementById("pinned-strip");
+      const pins = getPins();
+      const items = [];
+      ["cfb", "cbb"].forEach(s => {{
+        const rows = DATA[s] || [];
+        const up = DATA[`${{s}}_up`] || [];
+        pins[s].forEach(name => {{
+          const r = rows.find(x => x.Team === name);
+          if (!r) return;
+          const nextG = up.find(g => g.home_team === name || g.away_team === name);
+          const nextTxt = nextG ? `Next: ${{nextG.away_team}} at ${{nextG.home_team}} (${{nextG.date_label}})` : "No upcoming game in window";
+          items.push(`<div class="pinned-card">
+            <button class="pinned-remove" type="button" data-pin-sport="${{s}}" data-pin-team="${{name.replace(/"/g, "&quot;")}}" title="Remove">&times;</button>
+            <div style="font-size:0.72rem;text-transform:uppercase;color:var(--muted);font-weight:700;">${{s.toUpperCase()}} &middot; ${{shortConf(r.Conf)}}</div>
+            <div style="margin:2px 0 4px;">#${{r.Rank}} ${{teamLinkHtml(s, r.Team)}} <span style="color:var(--muted);font-size:0.84rem;">(${{r.Record}})</span>${{deltaHtml(r.Rank_Delta_Label)}}</div>
+            <div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-bottom:4px;">${{tierHtml(r.Contender_Tier)}} <strong>${{r.Title_Prob > 0 ? Number(r.Title_Prob).toFixed(1) + "%" : "—"}}</strong></div>
+            <div style="font-size:0.76rem;color:var(--muted);">${{nextTxt}}</div>
+          </div>`);
+        }});
+      }});
+      if (!items.length) {{
+        el.classList.remove("active");
+        el.innerHTML = "";
+        return;
+      }}
+      el.classList.add("active");
+      el.innerHTML = `<div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);font-weight:700;">&#9733; My Pinned Teams</div><div class="pinned-grid">${{items.join("")}}</div>`;
+    }}
+    renderPinnedStrip();
+
+    // --- Season Rank & Title Odds Trend Chart (Inline SVG) ---
+    function renderTrendChartHtml(sport, teamName) {{
+      const hist = DATA[`${{sport}}_hist`] || {{ dates: [], teams: {{}} }};
+      const pts = (hist.teams || {{}})[teamName] || [];
+      const dates = hist.dates || [];
+      if (!pts.length) {{
+        return `<div style="color:var(--muted);font-size:0.86rem;">No daily snapshots recorded for this team yet.</div>`;
+      }}
+      if (pts.length === 1) {{
+        const d = dates[pts[0][0]] || "Today";
+        return `<div class="trend-wrap"><div style="font-size:0.85rem;">Starting snapshot (<strong>${{d}}</strong>): Power Rank <strong>#${{pts[0][1]}}</strong> &middot; Title Odds <strong>${{pts[0][2]}}%</strong>. <span style="color:var(--muted)">Trend lines build automatically with each daily run.</span></div></div>`;
+      }}
+      const w = 720, h = 145, padL = 38, padR = 42, padT = 16, padB = 24;
+      const maxRank = Math.max(25, ...pts.map(p => p[1]));
+      const maxProb = Math.max(10, ...pts.map(p => p[2]));
+      const xOf = i => padL + (i / (pts.length - 1)) * (w - padL - padR);
+      const yRank = rk => padT + ((rk - 1) / Math.max(1, maxRank - 1)) * (h - padT - padB);
+      const yProb = pr => (h - padB) - (pr / maxProb) * (h - padT - padB);
+
+      const rankLine = pts.map((p, i) => `${{xOf(i).toFixed(1)}},${{yRank(p[1]).toFixed(1)}}`).join(" ");
+      const probLine = pts.map((p, i) => `${{xOf(i).toFixed(1)}},${{yProb(p[2]).toFixed(1)}}`).join(" ");
+      const firstD = dates[pts[0][0]] || "";
+      const lastD = dates[pts[pts.length - 1][0]] || "";
+
+      return `<div class="trend-wrap">
+        <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--muted);margin-bottom:6px;">
+          <span><strong style="color:var(--cfb);">&#9644; Power Rank</strong> (#1 at top) &nbsp;&nbsp; <strong style="color:#eab308;">&#9644; Title Odds %</strong></span>
+          <span>${{firstD}} &rarr; ${{lastD}} (${{pts.length}} snapshots)</span>
+        </div>
+        <svg class="trend-svg" viewBox="0 0 ${{w}} ${{h}}" preserveAspectRatio="none">
+          <line x1="${{padL}}" y1="${{padT}}" x2="${{w - padR}}" y2="${{padT}}" stroke="var(--border)" stroke-dasharray="3,3" />
+          <line x1="${{padL}}" y1="${{h - padB}}" x2="${{w - padR}}" y2="${{h - padB}}" stroke="var(--border)" />
+          <text x="4" y="${{padT + 4}}" font-size="10" fill="var(--muted)">#1</text>
+          <text x="4" y="${{h - padB}}" font-size="10" fill="var(--muted)">#${{maxRank}}</text>
+          <text x="${{w - padR + 4}}" y="${{padT + 4}}" font-size="10" fill="#eab308">${{maxProb.toFixed(0)}}%</text>
+          <text x="${{w - padR + 4}}" y="${{h - padB}}" font-size="10" fill="#eab308">0%</text>
+          <polyline fill="none" stroke="#eab308" stroke-width="2" stroke-dasharray="5,3" points="${{probLine}}" />
+          <polyline fill="none" stroke="var(--cfb)" stroke-width="2.5" points="${{rankLine}}" />
+          ${{pts.map((p, i) => `<circle cx="${{xOf(i).toFixed(1)}}" cy="${{yRank(p[1]).toFixed(1)}}" r="3.2" fill="var(--cfb)"><title>${{dates[p[0]] || ""}}: Rank #${{p[1]}}, Title ${{p[2]}}%</title></circle>`).join("")}}
+        </svg>
+      </div>`;
+    }}
+
+    // --- Bracket & Bubble Tab ---
+    let activeBracketSport = "cfb";
+    function renderBracketTab(sport) {{
+      activeBracketSport = sport;
+      const br = DATA[`${{sport}}_bracket`] || {{}};
+      document.getElementById("br-btn-cfb").style.borderColor = sport === "cfb" ? "var(--cfb)" : "";
+      document.getElementById("br-btn-cbb").style.borderColor = sport === "cbb" ? "var(--cbb)" : "";
+      const modeLbl = br.mode === "live" ? "Live Postseason" : "Projected";
+      document.getElementById("bracket-heading").textContent = `${{modeLbl}} ${{sport === "cfb" ? "12-Team CFP Bracket" : "64-Team March Madness Bracket"}}${{br.champion ? " — Champion: " + br.champion : ""}}`;
+
+      const blocks = br.blocks || [];
+      const visHtml = `<div class="bracket-grid">` + blocks.map(blk => {{
+        if (blk.type === "byes") {{
+          const list = (blk.teams || []).map(t => `<div class="bracket-match"><div class="bracket-row"><span>${{t.seed ? `<strong>#${{t.seed}}</strong> ` : ""}}${{teamLinkHtml(sport, t.team)}} <span class="resume-muted">(${{t.record}})</span></span><strong>${{t.title_prob > 0 ? t.title_prob.toFixed(1) + "%" : "—"}}</strong></div></div>`).join("");
+          return `<div class="bracket-box"><h4 style="margin:0 0 10px;">${{blk.title}}</h4>${{list}}</div>`;
+        }}
+        const gms = (blk.games || []).map(g => `<div class="bracket-match">
+          <div style="font-size:0.74rem;color:var(--muted);margin-bottom:4px;">${{g.label}}</div>
+          <div class="bracket-row ${{g.a.eliminated ? "bracket-elim" : ""}}"><span>${{g.a.seed ? `<strong>#${{g.a.seed}}</strong> ` : ""}}${{teamLinkHtml(sport, g.a.team)}} <span class="resume-muted">(${{g.a.record}})</span></span><strong>${{g.p_a}}%</strong></div>
+          <div class="bracket-row ${{g.b.eliminated ? "bracket-elim" : ""}}"><span>${{g.b.seed ? `<strong>#${{g.b.seed}}</strong> ` : ""}}${{teamLinkHtml(sport, g.b.team)}} <span class="resume-muted">(${{g.b.record}})</span></span><span>${{(100 - g.p_a).toFixed(1)}}%</span></div>
+        </div>`).join("");
+        return `<div class="bracket-box"><h4 style="margin:0 0 10px;">${{blk.title}}</h4>${{gms}}</div>`;
+      }}).join("") + `</div>`;
+      document.getElementById("bracket-visual").innerHTML = visHtml;
+
+      // Bubble Watch
+      const bub = br.bubble || {{}};
+      document.getElementById("bubble-heading").textContent = `Bubble Watch (${{bub.cutline_label || "Cutline"}})`;
+      const renderBubCol = (title, arr, pillStyle) => `<div class="bubble-col">
+        <div style="font-weight:700;margin-bottom:8px;${{pillStyle}}">${{title}}</div>
+        ${{(arr || []).map(t => `<div class="bubble-item">
+          <div><strong>#${{t.seed}}</strong> ${{teamLinkHtml(sport, t.team)}} <span class="resume-muted">(${{t.record}})</span></div>
+          <div class="resume-muted">Pwr #${{t.rank}} &middot; Res #${{t.res_rank}}</div>
+        </div>`).join("") || '<div class="resume-muted">None</div>'}}
+      </div>`;
+      document.getElementById("bubble-visual").innerHTML = `<div class="bubble-grid">
+        ${{renderBubCol("Last Four In", bub.last_in, "color:var(--up);")}}
+        ${{renderBubCol("First Four Out", bub.first_out, "color:#d97706;")}}
+        ${{renderBubCol("Next Four Out", bub.next_out, "color:var(--down);")}}
+      </div>`;
+
+      // Round-by-Round Advancement Odds Table
+      const odds = br.odds || [];
+      const cols = sport === "cfb"
+        ? `<th>Seed</th><th>Team</th><th>Rec</th><th class="num">Make QF</th><th class="num">Make SF</th><th class="num">Title Game</th><th class="num">Win Title</th>`
+        : `<th>Seed</th><th>Team</th><th>Rec</th><th class="num">Sweet 16</th><th class="num">Elite 8</th><th class="num">Final Four</th><th class="num">Title Game</th><th class="num">Win Title</th>`;
+      const rowsHtml = odds.slice(0, sport === "cfb" ? 12 : 32).map(o => `<tr class="${{o.eliminated ? "bracket-elim" : ""}}">
+        <td><span class="pill">#${{o.seed}}</span></td>
+        <td>${{teamLinkHtml(sport, o.team)}}</td>
+        <td>${{o.record}}</td>
+        <td class="num">${{o.p1.toFixed(1)}}%</td>
+        <td class="num">${{o.p2.toFixed(1)}}%</td>
+        <td class="num">${{o.p3.toFixed(1)}}%</td>
+        ${{sport === "cbb" ? `<td class="num">${{(o.p4 || 0).toFixed(1)}}%</td>` : ""}}
+        <td class="num"><strong>${{o.title > 0 ? o.title.toFixed(1) + "%" : "—"}}</strong></td>
+      </tr>`).join("");
+      document.getElementById("bracket-odds-table").innerHTML = `<thead><tr>${{cols}}</tr></thead><tbody>${{rowsHtml}}</tbody>`;
+    }}
+    document.getElementById("br-btn-cfb").addEventListener("click", () => renderBracketTab("cfb"));
+    document.getElementById("br-btn-cbb").addEventListener("click", () => renderBracketTab("cbb"));
+    renderBracketTab("cfb");
+
+    // --- Model Accuracy Tab ---
+    function renderAccuracyPanel(sport) {{
+      const acc = DATA[`${{sport}}_acc`] || {{}};
+      const el = document.getElementById(`acc-${{sport}}`);
+      const hcTotal = (acc.hc_w || 0) + (acc.hc_l || 0);
+      const hcPct = hcTotal ? ((acc.hc_w / hcTotal) * 100).toFixed(1) + "%" : "—";
+      const upTotal = (acc.up_w || 0) + (acc.up_l || 0);
+      const upPct = upTotal ? ((acc.up_w / upTotal) * 100).toFixed(1) + "%" : "—";
+
+      const statsHtml = `<div class="stat-grid">
+        <div class="stat-box"><div class="stat-lbl">Straight-Up Record</div><div class="stat-val">${{acc.total ? `${{acc.correct}}-${{acc.wrong}} (${{acc.pct}}%)` : "Tracking Active"}}</div><div class="stat-sub">${{acc.pending_count || 0}} upcoming picks queued</div></div>
+        <div class="stat-box"><div class="stat-lbl">High Confidence (&ge;65%)</div><div class="stat-val">${{hcTotal ? `${{acc.hc_w}}-${{acc.hc_l}} (${{hcPct}})` : "—"}}</div><div class="stat-sub">Model favorites &ge;65%</div></div>
+        <div class="stat-box"><div class="stat-lbl">Upset / Road Calls</div><div class="stat-val">${{upTotal ? `${{acc.up_w}}-${{acc.up_l}} (${{upPct}})` : "—"}}</div><div class="stat-sub">Underdog or road picks</div></div>
+        <div class="stat-box"><div class="stat-lbl">Brier Calibration</div><div class="stat-val">${{acc.brier !== null && acc.brier !== undefined ? acc.brier : "—"}}</div><div class="stat-sub">Lower is better (&lt;0.20 strong)</div></div>
+      </div>`;
+
+      const gradedRows = (acc.recent_graded || []).map(g => `<tr>
+        <td>${{g.date}}</td>
+        <td>${{teamLinkHtml(sport, g.away)}} at ${{teamLinkHtml(sport, g.home)}}</td>
+        <td><strong>${{g.pred_winner}}</strong> (${{Number(g.win_prob).toFixed(1)}}%)</td>
+        <td>${{g.actual_winner}}</td>
+        <td><span class="${{g.correct ? "res-badge-w" : "res-badge-l"}}">${{g.correct ? "HIT" : "MISS"}}</span></td>
+      </tr>`).join("");
+
+      const pendingRows = (acc.upcoming_logged || []).map(g => `<tr>
+        <td>${{g.date}}</td>
+        <td>${{teamLinkHtml(sport, g.away)}} at ${{teamLinkHtml(sport, g.home)}}</td>
+        <td><strong>${{g.pred_winner}}</strong> (${{Number(g.win_prob).toFixed(1)}}% &middot; -${{g.proj_margin}})</td>
+        <td style="color:var(--muted)">Pending final</td>
+      </tr>`).join("");
+
+      const tableHtml = gradedRows
+        ? `<h4 style="margin:14px 0 8px;">Recent Graded Picks</h4><div class="table-wrap"><table><thead><tr><th>Date</th><th>Matchup</th><th>Model Pick</th><th>Winner</th><th>Result</th></tr></thead><tbody>${{gradedRows}}</tbody></table></div>`
+        : `<div style="color:var(--muted);font-size:0.86rem;margin-top:8px;">Upcoming games are locked before kickoff/tipoff and auto-graded once finals arrive.</div>`;
+
+      const pendHtml = pendingRows
+        ? `<h4 style="margin:14px 0 8px;">Locked Upcoming Picks</h4><div class="table-wrap"><table><thead><tr><th>Date</th><th>Matchup</th><th>Locked Pick</th><th>Status</th></tr></thead><tbody>${{pendingRows}}</tbody></table></div>`
+        : "";
+
+      el.innerHTML = statsHtml + tableHtml + pendHtml;
+    }}
+    renderAccuracyPanel("cfb");
+    renderAccuracyPanel("cbb");
+
     window.addEventListener("hashchange", handleRoute);
     handleRoute();
   </script>
@@ -2176,19 +3024,19 @@ def main() -> None:
     updated_label = now_et.strftime("%b %d, %Y at %I:%M %p ET")
 
     if args.demo:
-        cfb_df, cfb_conf, cfb_up, cfb_games, cbb_df, cbb_conf, cbb_up, cbb_games = make_demo_data()
+        cfb_df, cfb_conf, cfb_up, cfb_extras, cbb_df, cbb_conf, cbb_up, cbb_extras = make_demo_data()
     else:
         api_key = os.environ.get("CBBD_API_KEY") or os.environ.get("CFBD_API_KEY")
         if not api_key:
             raise ValueError("Set the CBBD_API_KEY environment variable (or GitHub Actions secret).")
-        cfb_df, cfb_conf, cfb_up, cfb_games = fetch_cfb_rankings(api_key)
-        cbb_df, cbb_conf, cbb_up, cbb_games = fetch_cbb_rankings(api_key)
+        cfb_df, cfb_conf, cfb_up, cfb_extras = fetch_cfb_rankings(api_key)
+        cbb_df, cbb_conf, cbb_up, cbb_extras = fetch_cbb_rankings(api_key)
 
     Path("data").mkdir(exist_ok=True)
     cfb_df.to_csv("data/cfb_rankings.csv", index=False)
     cbb_df.to_csv("data/cbb_rankings.csv", index=False)
 
-    html = render_html(cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up, updated_label, cfb_games=cfb_games, cbb_games=cbb_games)
+    html = render_html(cfb_df, cfb_conf, cfb_up, cbb_df, cbb_conf, cbb_up, updated_label, cfb_extras=cfb_extras, cbb_extras=cbb_extras)
     Path(args.out).write_text(html, encoding="utf-8")
     print(f"Wrote {args.out} ({len(cfb_df)} CFB teams, {len(cbb_df)} CBB teams) — {updated_label}")
 
