@@ -8,52 +8,52 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-21|Notre Dame|Le Moyne,2026-12-21,Notre Dame,Le Moyne,Notre Dame,97.7,22.3,Notre Dame,1,0
 2026-12-21|Texas A&M|North Florida,2026-12-21,Texas A&M,North Florida,Texas A&M,96.1,19.7,Texas A&M,1,0
 2026-12-21|Grambling|App State,2026-12-21,Grambling,App State,App State,69.8,5.8,Grambling,0,1
-2026-12-21|UAB|UNC Asheville,2026-12-21,UAB,UNC Asheville,UAB,74.4,7.3,,,0
-2026-12-21|Air Force|Eastern Kentucky,2026-12-21,Air Force,Eastern Kentucky,Air Force,62.0,3.4,,,0
-2026-12-21|Missouri State|UIC,2026-12-21,Missouri State,UIC,UIC,68.8,5.5,,,1
-2026-12-21|Kansas City|SIU Edwardsville,2026-12-21,Kansas City,SIU Edwardsville,Kansas City,66.3,4.7,,,0
-2026-12-21|Michigan|Detroit Mercy,2026-12-21,Michigan,Detroit Mercy,Michigan,99.1,26.6,,,0
-2026-12-21|San Francisco|Tulsa,2026-12-21,San Francisco,Tulsa,Tulsa,63.3,3.8,,,0
-2026-12-21|Vanderbilt|Milwaukee,2026-12-21,Vanderbilt,Milwaukee,Vanderbilt,99.7,31.2,,,0
-2026-12-21|Boise State|Santa Clara,2026-12-21,Boise State,Santa Clara,Boise State,66.1,4.6,,,0
-2026-12-21|Iowa State|Northern Arizona,2026-12-21,Iowa State,Northern Arizona,Iowa State,95.9,19.4,,,0
-2026-12-21|Purdue|California Baptist,2026-12-21,Purdue,California Baptist,Purdue,96.5,20.2,,,0
-2026-12-21|Virginia Tech|VMI,2026-12-21,Virginia Tech,VMI,Virginia Tech,94.7,18.1,,,0
-2026-12-21|George Washington|Utah State,2026-12-21,George Washington,Utah State,Utah State,81.9,10.2,,,0
-2026-12-21|Monmouth|Cornell,2026-12-21,Monmouth,Cornell,Cornell,68.7,5.5,,,1
-2026-12-21|Florida|Florida A&M,2026-12-21,Florida,Florida A&M,Florida,100.0,38.7,,,0
-2026-12-21|Richmond|Lafayette,2026-12-21,Richmond,Lafayette,Richmond,82.3,10.4,,,0
-2026-12-21|Pepperdine|Quinnipiac,2026-12-21,Pepperdine,Quinnipiac,Pepperdine,88.6,13.5,,,0
-2026-12-21|Hofstra|Bucknell,2026-12-21,Hofstra,Bucknell,Hofstra,78.0,8.6,,,0
-2026-12-21|Pittsburgh|Cleveland State,2026-12-21,Pittsburgh,Cleveland State,Pittsburgh,98.7,25.1,,,0
-2026-12-21|Alabama|Iowa,2026-12-21,Alabama,Iowa,Iowa,52.4,0.7,,,0
-2026-12-21|Duke|Texas Tech,2026-12-21,Duke,Texas Tech,Duke,52.6,0.7,,,0
-2026-12-21|Stetson|Tarleton State,2026-12-21,Stetson,Tarleton State,Tarleton State,56.5,1.8,,,1
-2026-12-21|Northern Iowa|Bradley,2026-12-21,Northern Iowa,Bradley,Northern Iowa,78.2,8.7,,,0
-2026-12-21|High Point|Loyola Maryland,2026-12-21,High Point,Loyola Maryland,High Point,98.9,25.6,,,0
-2026-12-21|Wichita State|Jacksonville State,2026-12-21,Wichita State,Jacksonville State,Wichita State,95.8,19.3,,,0
-2026-12-21|Florida Gulf Coast|Abilene Christian,2026-12-21,Florida Gulf Coast,Abilene Christian,Florida Gulf Coast,74.8,7.5,,,0
-2026-12-21|West Georgia|Queens University,2026-12-21,West Georgia,Queens University,Queens University,70.8,6.1,,,1
-2026-12-21|West Virginia|South Carolina State,2026-12-21,West Virginia,South Carolina State,West Virginia,99.7,30.8,,,0
-2026-12-21|UT Rio Grande Valley|Lamar,2026-12-21,UT Rio Grande Valley,Lamar,UT Rio Grande Valley,50.2,0.1,,,1
-2026-12-21|East Texas A&M|McNeese,2026-12-21,East Texas A&M,McNeese,McNeese,77.7,8.5,,,1
-2026-12-21|Northwestern State|SE Louisiana,2026-12-21,Northwestern State,SE Louisiana,Northwestern State,66.2,4.7,,,0
-2026-12-21|North Carolina|The Citadel,2026-12-21,North Carolina,The Citadel,North Carolina,95.9,19.4,,,0
-2026-12-21|Texas|Prairie View A&M,2026-12-21,Texas,Prairie View A&M,Texas,99.4,27.9,,,0
-2026-12-21|Kansas State|Lindenwood,2026-12-21,Kansas State,Lindenwood,Kansas State,79.2,9.1,,,0
-2026-12-21|Oregon State|New Mexico,2026-12-21,Oregon State,New Mexico,Oregon State,53.1,0.9,,,0
-2026-12-21|South Dakota State|Green Bay,2026-12-21,South Dakota State,Green Bay,South Dakota State,73.9,7.2,,,0
-2026-12-21|Texas A&M-Corpus Christi|Stephen F. Austin,2026-12-21,Texas A&M-Corpus Christi,Stephen F. Austin,Texas A&M-Corpus Christi,53.4,1.0,,,1
-2026-12-21|Austin Peay|Lipscomb,2026-12-21,Austin Peay,Lipscomb,Austin Peay,65.2,4.4,,,0
-2026-12-21|Arizona|Northern Illinois,2026-12-21,Arizona,Northern Illinois,Arizona,94.8,18.2,,,0
-2026-12-21|Illinois State|Belmont,2026-12-21,Illinois State,Belmont,Illinois State,73.2,6.9,,,0
-2026-12-22|William & Mary|Coastal Carolina,2026-12-22,William & Mary,Coastal Carolina,William & Mary,76.3,8.0,,,0
-2026-12-22|IU Indianapolis|Charleston Southern,2026-12-22,IU Indianapolis,Charleston Southern,IU Indianapolis,55.7,1.6,,,1
-2026-12-22|Tulane|Western Kentucky,2026-12-22,Tulane,Western Kentucky,Western Kentucky,78.9,9.0,,,0
+2026-12-21|UAB|UNC Asheville,2026-12-21,UAB,UNC Asheville,UAB,74.4,7.3,UAB,1,0
+2026-12-21|Air Force|Eastern Kentucky,2026-12-21,Air Force,Eastern Kentucky,Air Force,62.0,3.4,Air Force,1,0
+2026-12-21|Missouri State|UIC,2026-12-21,Missouri State,UIC,UIC,68.8,5.5,UIC,1,1
+2026-12-21|Kansas City|SIU Edwardsville,2026-12-21,Kansas City,SIU Edwardsville,Kansas City,66.3,4.7,Kansas City,1,0
+2026-12-21|Michigan|Detroit Mercy,2026-12-21,Michigan,Detroit Mercy,Michigan,99.1,26.6,Michigan,1,0
+2026-12-21|San Francisco|Tulsa,2026-12-21,San Francisco,Tulsa,Tulsa,63.3,3.8,Tulsa,1,0
+2026-12-21|Vanderbilt|Milwaukee,2026-12-21,Vanderbilt,Milwaukee,Vanderbilt,99.7,31.2,Vanderbilt,1,0
+2026-12-21|Boise State|Santa Clara,2026-12-21,Boise State,Santa Clara,Boise State,66.1,4.6,Santa Clara,0,0
+2026-12-21|Iowa State|Northern Arizona,2026-12-21,Iowa State,Northern Arizona,Iowa State,95.9,19.4,Iowa State,1,0
+2026-12-21|Purdue|California Baptist,2026-12-21,Purdue,California Baptist,Purdue,96.5,20.2,Purdue,1,0
+2026-12-21|Virginia Tech|VMI,2026-12-21,Virginia Tech,VMI,Virginia Tech,94.7,18.1,Virginia Tech,1,0
+2026-12-21|George Washington|Utah State,2026-12-21,George Washington,Utah State,Utah State,81.9,10.2,George Washington,0,0
+2026-12-21|Monmouth|Cornell,2026-12-21,Monmouth,Cornell,Cornell,68.7,5.5,Monmouth,0,1
+2026-12-21|Florida|Florida A&M,2026-12-21,Florida,Florida A&M,Florida,100.0,38.7,Florida,1,0
+2026-12-21|Richmond|Lafayette,2026-12-21,Richmond,Lafayette,Richmond,82.3,10.4,Richmond,1,0
+2026-12-21|Pepperdine|Quinnipiac,2026-12-21,Pepperdine,Quinnipiac,Pepperdine,88.6,13.5,Pepperdine,1,0
+2026-12-21|Hofstra|Bucknell,2026-12-21,Hofstra,Bucknell,Hofstra,78.0,8.6,Bucknell,0,0
+2026-12-21|Pittsburgh|Cleveland State,2026-12-21,Pittsburgh,Cleveland State,Pittsburgh,98.7,25.1,Pittsburgh,1,0
+2026-12-21|Alabama|Iowa,2026-12-21,Alabama,Iowa,Iowa,52.4,0.7,Iowa,1,0
+2026-12-21|Duke|Texas Tech,2026-12-21,Duke,Texas Tech,Duke,52.6,0.7,Duke,1,0
+2026-12-21|Stetson|Tarleton State,2026-12-21,Stetson,Tarleton State,Tarleton State,56.5,1.8,Tarleton State,1,1
+2026-12-21|Northern Iowa|Bradley,2026-12-21,Northern Iowa,Bradley,Northern Iowa,78.2,8.7,Northern Iowa,1,0
+2026-12-21|High Point|Loyola Maryland,2026-12-21,High Point,Loyola Maryland,High Point,98.9,25.6,High Point,1,0
+2026-12-21|Wichita State|Jacksonville State,2026-12-21,Wichita State,Jacksonville State,Wichita State,95.8,19.3,Jacksonville State,0,0
+2026-12-21|Florida Gulf Coast|Abilene Christian,2026-12-21,Florida Gulf Coast,Abilene Christian,Florida Gulf Coast,74.8,7.5,Abilene Christian,0,0
+2026-12-21|West Georgia|Queens University,2026-12-21,West Georgia,Queens University,Queens University,70.8,6.1,West Georgia,0,1
+2026-12-21|West Virginia|South Carolina State,2026-12-21,West Virginia,South Carolina State,West Virginia,99.7,30.8,West Virginia,1,0
+2026-12-21|UT Rio Grande Valley|Lamar,2026-12-21,UT Rio Grande Valley,Lamar,UT Rio Grande Valley,50.2,0.1,Lamar,0,1
+2026-12-21|East Texas A&M|McNeese,2026-12-21,East Texas A&M,McNeese,McNeese,77.7,8.5,McNeese,1,1
+2026-12-21|Northwestern State|SE Louisiana,2026-12-21,Northwestern State,SE Louisiana,Northwestern State,66.2,4.7,Northwestern State,1,0
+2026-12-21|North Carolina|The Citadel,2026-12-21,North Carolina,The Citadel,North Carolina,95.9,19.4,North Carolina,1,0
+2026-12-21|Texas|Prairie View A&M,2026-12-21,Texas,Prairie View A&M,Texas,99.4,27.9,Texas,1,0
+2026-12-21|Kansas State|Lindenwood,2026-12-21,Kansas State,Lindenwood,Kansas State,79.2,9.1,Kansas State,1,0
+2026-12-21|Oregon State|New Mexico,2026-12-21,Oregon State,New Mexico,Oregon State,53.1,0.9,New Mexico,0,0
+2026-12-21|South Dakota State|Green Bay,2026-12-21,South Dakota State,Green Bay,South Dakota State,73.9,7.2,South Dakota State,1,0
+2026-12-21|Texas A&M-Corpus Christi|Stephen F. Austin,2026-12-21,Texas A&M-Corpus Christi,Stephen F. Austin,Texas A&M-Corpus Christi,53.4,1.0,Texas A&M-Corpus Christi,1,1
+2026-12-21|Austin Peay|Lipscomb,2026-12-21,Austin Peay,Lipscomb,Austin Peay,65.2,4.4,Austin Peay,1,0
+2026-12-21|Arizona|Northern Illinois,2026-12-21,Arizona,Northern Illinois,Arizona,94.8,18.2,Arizona,1,0
+2026-12-21|Illinois State|Belmont,2026-12-21,Illinois State,Belmont,Illinois State,73.2,6.9,Illinois State,1,0
+2026-12-22|William & Mary|Coastal Carolina,2026-12-22,William & Mary,Coastal Carolina,William & Mary,76.3,8.0,William & Mary,1,0
+2026-12-22|IU Indianapolis|Charleston Southern,2026-12-22,IU Indianapolis,Charleston Southern,IU Indianapolis,55.7,1.6,IU Indianapolis,1,1
+2026-12-22|Tulane|Western Kentucky,2026-12-22,Tulane,Western Kentucky,Western Kentucky,78.9,9.0,Western Kentucky,1,0
 2026-12-22|Kentucky|Sacred Heart,2026-12-22,Kentucky,Sacred Heart,Kentucky,98.7,24.8,,,0
-2026-12-22|New Hampshire|Fairfield,2026-12-22,New Hampshire,Fairfield,New Hampshire,52.5,0.7,,,1
+2026-12-22|New Hampshire|Fairfield,2026-12-22,New Hampshire,Fairfield,New Hampshire,52.5,0.7,Fairfield,0,1
 2026-12-22|NC State|Alabama A&M,2026-12-22,NC State,Alabama A&M,NC State,97.4,21.7,,,0
-2026-12-22|UCF|Towson,2026-12-22,UCF,Towson,UCF,72.8,6.8,,,0
+2026-12-22|UCF|Towson,2026-12-22,UCF,Towson,UCF,72.8,6.8,UCF,1,0
 2026-12-22|Davidson|UT Martin,2026-12-22,Davidson,UT Martin,Davidson,79.1,9.1,,,0
 2026-12-22|Rice|Texas Southern,2026-12-22,Rice,Texas Southern,Rice,94.0,17.4,,,0
 2026-12-22|Clemson|Colgate,2026-12-22,Clemson,Colgate,Clemson,68.3,5.3,,,0
@@ -131,5 +131,5 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-23|Dayton|SE Louisiana,2026-12-23,Dayton,SE Louisiana,Dayton,83.3,10.8,,,0
 2026-12-23|Arizona State|Idaho,2026-12-23,Arizona State,Idaho,Arizona State,89.7,14.2,,,0
 2026-12-23|Seton Hall|St. John's,2026-12-23,Seton Hall,St. John's,St. John's,57.3,2.1,,,1
-2026-12-21|Howard|Omaha,2026-12-21,Howard,Omaha,Howard,60.1,2.9,,,0
-2026-12-21|UTEP|Kent State,2026-12-21,UTEP,Kent State,UTEP,60.6,3.0,,,0
+2026-12-21|Howard|Omaha,2026-12-21,Howard,Omaha,Howard,60.1,2.9,Howard,1,0
+2026-12-21|UTEP|Kent State,2026-12-21,UTEP,Kent State,UTEP,60.6,3.0,Kent State,0,0
