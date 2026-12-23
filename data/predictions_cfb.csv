@@ -1,9 +1,9 @@
 game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,upset_call
 2026-12-21|Middle Tennessee|App State,2026-12-21,Middle Tennessee,App State,Middle Tennessee,51.1,0.4,App State,0,0
 2026-12-21|Texas State|Western Michigan,2026-12-21,Texas State,Western Michigan,Texas State,56.9,2.4,Texas State,1,0
-2026-12-22|Miami (OH)|Delaware,2026-12-22,Miami (OH),Delaware,Miami (OH),56.6,2.3,,,0
-2026-12-22|Georgia Southern|Toledo,2026-12-22,Georgia Southern,Toledo,Georgia Southern,58.1,2.8,,,0
-2026-12-22|Washington|Arizona State,2026-12-22,Washington,Arizona State,Washington,65.8,5.5,,,0
+2026-12-22|Miami (OH)|Delaware,2026-12-22,Miami (OH),Delaware,Miami (OH),56.6,2.3,Miami (OH),1,0
+2026-12-22|Georgia Southern|Toledo,2026-12-22,Georgia Southern,Toledo,Georgia Southern,58.1,2.8,Georgia Southern,1,0
+2026-12-22|Washington|Arizona State,2026-12-22,Washington,Arizona State,Washington,65.8,5.5,Washington,1,0
 2026-12-23|Jacksonville State|Louisiana,2026-12-23,Jacksonville State,Louisiana,Jacksonville State,50.4,0.2,,,0
 2026-12-23|Air Force|UTSA,2026-12-23,Air Force,UTSA,UTSA,51.3,0.4,,,0
 2026-12-23|Oregon State|Stanford,2026-12-23,Oregon State,Stanford,Oregon State,68.1,6.3,,,0
@@ -18,3 +18,6 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-28|Virginia Tech|Army,2026-12-28,Virginia Tech,Army,Army,60.5,3.6,,,0
 2026-12-28|Arizona|Duke,2026-12-28,Arizona,Duke,Arizona,60.3,3.5,,,0
 2026-12-29|South Carolina|East Carolina,2026-12-29,South Carolina,East Carolina,South Carolina,57.5,2.5,,,0
+2026-12-29|Clemson|Oklahoma State,2026-12-29,Clemson,Oklahoma State,Oklahoma State,57.2,2.5,,,0
+2026-12-29|Oregon|Houston,2026-12-29,Oregon,Houston,Oregon,59.0,3.1,,,0
+2026-12-30|Auburn|Louisville,2026-12-30,Auburn,Louisville,Louisville,63.4,4.6,,,0
