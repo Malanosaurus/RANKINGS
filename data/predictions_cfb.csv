@@ -4,10 +4,10 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-22|Miami (OH)|Delaware,2026-12-22,Miami (OH),Delaware,Miami (OH),56.6,2.3,Miami (OH),1,0
 2026-12-22|Georgia Southern|Toledo,2026-12-22,Georgia Southern,Toledo,Georgia Southern,58.1,2.8,Georgia Southern,1,0
 2026-12-22|Washington|Arizona State,2026-12-22,Washington,Arizona State,Washington,65.8,5.5,Washington,1,0
-2026-12-23|Jacksonville State|Louisiana,2026-12-23,Jacksonville State,Louisiana,Jacksonville State,50.4,0.2,,,0
-2026-12-23|Air Force|UTSA,2026-12-23,Air Force,UTSA,UTSA,51.3,0.4,,,0
-2026-12-23|Oregon State|Stanford,2026-12-23,Oregon State,Stanford,Oregon State,68.1,6.3,,,0
-2026-12-23|New Mexico|Liberty,2026-12-23,New Mexico,Liberty,Liberty,52.5,0.8,,,0
+2026-12-23|Jacksonville State|Louisiana,2026-12-23,Jacksonville State,Louisiana,Jacksonville State,50.4,0.2,Louisiana,0,0
+2026-12-23|Air Force|UTSA,2026-12-23,Air Force,UTSA,UTSA,51.3,0.4,Air Force,0,0
+2026-12-23|Oregon State|Stanford,2026-12-23,Oregon State,Stanford,Oregon State,68.1,6.3,Stanford,0,0
+2026-12-23|New Mexico|Liberty,2026-12-23,New Mexico,Liberty,Liberty,52.5,0.8,New Mexico,0,0
 2026-12-24|Tulane|Wyoming,2026-12-24,Tulane,Wyoming,Wyoming,54.1,1.4,,,0
 2026-12-24|UNLV|San Diego State,2026-12-24,UNLV,San Diego State,UNLV,59.0,3.1,,,0
 2026-12-26|Northwestern|Virginia,2026-12-26,Northwestern,Virginia,Northwestern,55.1,1.7,,,0
@@ -21,3 +21,7 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-29|Clemson|Oklahoma State,2026-12-29,Clemson,Oklahoma State,Oklahoma State,57.2,2.5,,,0
 2026-12-29|Oregon|Houston,2026-12-29,Oregon,Houston,Oregon,59.0,3.1,,,0
 2026-12-30|Auburn|Louisville,2026-12-30,Auburn,Louisville,Louisville,63.4,4.6,,,0
+2026-12-30|Kentucky|Penn State,2026-12-30,Kentucky,Penn State,Penn State,57.2,2.4,,,0
+2026-12-30|Utah|Miami,2026-12-30,Utah,Miami,Utah,50.3,0.1,,,0
+2026-12-31|Nebraska|Florida,2026-12-31,Nebraska,Florida,Nebraska,54.4,1.5,,,0
+2026-12-31|UCLA|SMU,2026-12-31,UCLA,SMU,UCLA,57.1,2.4,,,0

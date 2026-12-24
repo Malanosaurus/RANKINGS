@@ -122,14 +122,14 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-22|Sacramento State|Pacific,2026-12-22,Sacramento State,Pacific,Pacific,61.0,3.1,Pacific,1,1
 2026-12-22|Cal State Northridge|North Dakota State,2026-12-22,Cal State Northridge,North Dakota State,Cal State Northridge,74.1,7.2,Cal State Northridge,1,0
 2026-12-22|Hawai'i|Alabama State,2026-12-22,Hawai'i,Alabama State,Hawai'i,92.7,16.3,Hawai'i,1,0
-2026-12-23|Wagner|NJIT,2026-12-23,Wagner,NJIT,Wagner,70.9,6.2,,,0
-2026-12-23|Robert Morris|Ohio,2026-12-23,Robert Morris,Ohio,Ohio,81.5,10.0,,,1
-2026-12-23|UConn|Georgetown,2026-12-23,UConn,Georgetown,UConn,88.2,13.3,,,0
-2026-12-23|Boise State|New Mexico,2026-12-23,Boise State,New Mexico,Boise State,54.3,1.2,,,0
-2026-12-23|Oregon State|Santa Clara,2026-12-23,Oregon State,Santa Clara,Oregon State,64.9,4.3,,,0
-2026-12-23|Butler|Marquette,2026-12-23,Butler,Marquette,Marquette,70.1,5.9,,,1
-2026-12-23|Dayton|SE Louisiana,2026-12-23,Dayton,SE Louisiana,Dayton,83.3,10.8,,,0
-2026-12-23|Arizona State|Idaho,2026-12-23,Arizona State,Idaho,Arizona State,89.7,14.2,,,0
-2026-12-23|Seton Hall|St. John's,2026-12-23,Seton Hall,St. John's,St. John's,57.3,2.1,,,1
+2026-12-23|Wagner|NJIT,2026-12-23,Wagner,NJIT,Wagner,70.9,6.2,Wagner,1,0
+2026-12-23|Robert Morris|Ohio,2026-12-23,Robert Morris,Ohio,Ohio,81.5,10.0,Ohio,1,1
+2026-12-23|UConn|Georgetown,2026-12-23,UConn,Georgetown,UConn,88.2,13.3,UConn,1,0
+2026-12-23|Boise State|New Mexico,2026-12-23,Boise State,New Mexico,Boise State,54.3,1.2,New Mexico,0,0
+2026-12-23|Oregon State|Santa Clara,2026-12-23,Oregon State,Santa Clara,Oregon State,64.9,4.3,Santa Clara,0,0
+2026-12-23|Butler|Marquette,2026-12-23,Butler,Marquette,Marquette,70.1,5.9,Marquette,1,1
+2026-12-23|Dayton|SE Louisiana,2026-12-23,Dayton,SE Louisiana,Dayton,83.3,10.8,Dayton,1,0
+2026-12-23|Arizona State|Idaho,2026-12-23,Arizona State,Idaho,Arizona State,89.7,14.2,Arizona State,1,0
+2026-12-23|Seton Hall|St. John's,2026-12-23,Seton Hall,St. John's,St. John's,57.3,2.1,St. John's,1,1
 2026-12-21|Howard|Omaha,2026-12-21,Howard,Omaha,Howard,60.1,2.9,Howard,1,0
 2026-12-21|UTEP|Kent State,2026-12-21,UTEP,Kent State,UTEP,60.6,3.0,Kent State,0,0
