@@ -1819,3 +1819,367 @@ date,Team,Rank,Title_Prob
 2026-12-24,Maryland Eastern Shore,362,0.0
 2026-12-24,Florida A&M,363,0.0
 2026-12-24,Arkansas-Pine Bluff,364,0.0
+2026-12-25,Illinois,1,13.7
+2026-12-25,Vanderbilt,2,5.5
+2026-12-25,Houston,3,4.9
+2026-12-25,Indiana,4,3.5
+2026-12-25,Arizona,5,3.5
+2026-12-25,Kansas,6,3.9
+2026-12-25,Duke,7,2.4
+2026-12-25,Utah State,8,3.6
+2026-12-25,Virginia,9,3.6
+2026-12-25,UCLA,10,2.5
+2026-12-25,Ole Miss,11,2.9
+2026-12-25,Texas,12,3.2
+2026-12-25,Miami,13,2.4
+2026-12-25,Nebraska,14,3.3
+2026-12-25,West Virginia,15,2.3
+2026-12-25,LSU,16,2.2
+2026-12-25,USC,17,1.7
+2026-12-25,St. John's,18,2.7
+2026-12-25,Marquette,19,1.3
+2026-12-25,Florida,20,1.8
+2026-12-25,UConn,21,1.8
+2026-12-25,Iowa State,22,1.6
+2026-12-25,BYU,23,1.7
+2026-12-25,Michigan State,24,1.3
+2026-12-25,Oklahoma State,25,0.9
+2026-12-25,Texas Tech,26,1.1
+2026-12-25,Syracuse,27,1.4
+2026-12-25,Gonzaga,28,0.8
+2026-12-25,Auburn,29,0.4
+2026-12-25,San Diego State,30,1.1
+2026-12-25,Cincinnati,31,0.8
+2026-12-25,Texas A&M,32,0.9
+2026-12-25,Murray State,33,0.8
+2026-12-25,TCU,34,0.8
+2026-12-25,Pittsburgh,35,1.0
+2026-12-25,Iowa,36,0.8
+2026-12-25,NC State,37,0.5
+2026-12-25,Baylor,38,0.7
+2026-12-25,Tennessee,39,0.5
+2026-12-25,Minnesota,40,0.6
+2026-12-25,Kentucky,41,0.8
+2026-12-25,SMU,42,0.5
+2026-12-25,George Washington,43,0.6
+2026-12-25,Arkansas,44,0.3
+2026-12-25,Virginia Tech,45,0.5
+2026-12-25,Grand Canyon,46,0.2
+2026-12-25,Seton Hall,47,0.4
+2026-12-25,Mississippi State,48,0.4
+2026-12-25,Alabama,49,0.5
+2026-12-25,Louisville,50,0.4
+2026-12-25,Creighton,51,0.4
+2026-12-25,Wake Forest,52,0.3
+2026-12-25,Purdue,53,0.0
+2026-12-25,DePaul,54,0.3
+2026-12-25,Ohio State,55,0.0
+2026-12-25,Saint Mary's,56,0.2
+2026-12-25,Notre Dame,57,0.2
+2026-12-25,New Mexico,58,0.2
+2026-12-25,Michigan,59,0.2
+2026-12-25,VCU,60,0.4
+2026-12-25,Rutgers,61,0.2
+2026-12-25,Arizona State,62,0.0
+2026-12-25,Wichita State,63,0.2
+2026-12-25,Memphis,64,0.2
+2026-12-25,High Point,65,0.2
+2026-12-25,Texas State,66,0.4
+2026-12-25,Georgia,67,0.4
+2026-12-25,Nevada,68,0.1
+2026-12-25,Missouri,69,0.0
+2026-12-25,Davidson,70,0.0
+2026-12-25,Seattle U,71,0.0
+2026-12-25,California,72,0.2
+2026-12-25,South Carolina,73,0.2
+2026-12-25,Xavier,74,0.2
+2026-12-25,Saint Louis,75,0.0
+2026-12-25,North Carolina,76,0.0
+2026-12-25,Villanova,77,0.0
+2026-12-25,Colorado,78,0.0
+2026-12-25,UCF,79,0.0
+2026-12-25,Providence,80,0.0
+2026-12-25,Florida State,81,0.0
+2026-12-25,Tennessee Tech,82,0.2
+2026-12-25,Wisconsin,83,0.0
+2026-12-25,Butler,84,0.0
+2026-12-25,Tulsa,85,0.0
+2026-12-25,Wyoming,86,0.0
+2026-12-25,Oregon State,87,0.0
+2026-12-25,Boise State,88,0.0
+2026-12-25,UC Santa Barbara,89,0.0
+2026-12-25,Santa Clara,90,0.0
+2026-12-25,Boston College,91,0.0
+2026-12-25,Oregon,92,0.0
+2026-12-25,George Mason,93,0.0
+2026-12-25,Stanford,94,0.0
+2026-12-25,Oklahoma,95,0.0
+2026-12-25,Western Kentucky,96,0.0
+2026-12-25,Wright State,97,0.0
+2026-12-25,UNC Wilmington,98,0.0
+2026-12-25,Akron,99,0.0
+2026-12-25,Miami (OH),100,0.1
+2026-12-25,James Madison,101,0.0
+2026-12-25,Charlotte,102,0.1
+2026-12-25,Old Dominion,103,0.0
+2026-12-25,South Florida,104,0.0
+2026-12-25,Loyola Chicago,105,0.0
+2026-12-25,McNeese,106,0.0
+2026-12-25,Maryland,107,0.0
+2026-12-25,Sam Houston,108,0.0
+2026-12-25,Illinois State,109,0.0
+2026-12-25,UC Irvine,110,0.0
+2026-12-25,Rhode Island,111,0.0
+2026-12-25,Saint Joseph's,112,0.0
+2026-12-25,St. Bonaventure,113,0.0
+2026-12-25,Georgetown,114,0.0
+2026-12-25,Furman,115,0.0
+2026-12-25,Penn State,116,0.0
+2026-12-25,Colorado State,117,0.0
+2026-12-25,Washington,118,0.0
+2026-12-25,Richmond,119,0.0
+2026-12-25,Liberty,120,0.0
+2026-12-25,Montana State,121,0.0
+2026-12-25,San Diego,122,0.0
+2026-12-25,Fordham,123,0.0
+2026-12-25,Cal State Fullerton,124,0.0
+2026-12-25,Clemson,125,0.0
+2026-12-25,Dayton,126,0.0
+2026-12-25,Western Michigan,127,0.0
+2026-12-25,Central Arkansas,128,0.0
+2026-12-25,App State,129,0.0
+2026-12-25,Arkansas State,130,0.0
+2026-12-25,Northern Illinois,131,0.0
+2026-12-25,Boston University,132,0.0
+2026-12-25,Kennesaw State,133,0.0
+2026-12-25,UNLV,134,0.0
+2026-12-25,Pepperdine,135,0.0
+2026-12-25,Kansas State,136,0.0
+2026-12-25,Marshall,137,0.0
+2026-12-25,Siena,138,0.0
+2026-12-25,Stony Brook,139,0.0
+2026-12-25,Pennsylvania,140,0.0
+2026-12-25,Kent State,141,0.0
+2026-12-25,Delaware,142,0.0
+2026-12-25,Tennessee State,143,0.0
+2026-12-25,St. Thomas-Minnesota,144,0.0
+2026-12-25,UT Martin,145,0.0
+2026-12-25,William & Mary,146,0.0
+2026-12-25,Pacific,147,0.0
+2026-12-25,Stephen F. Austin,148,0.0
+2026-12-25,UIC,149,0.0
+2026-12-25,Ohio,150,0.0
+2026-12-25,Houston Christian,151,0.0
+2026-12-25,Portland State,152,0.0
+2026-12-25,South Dakota State,153,0.0
+2026-12-25,Southern Illinois,154,0.0
+2026-12-25,Temple,155,0.0
+2026-12-25,Rice,156,0.0
+2026-12-25,Towson,157,0.0
+2026-12-25,Cal State Bakersfield,158,0.0
+2026-12-25,Columbia,159,0.0
+2026-12-25,Valparaiso,160,0.0
+2026-12-25,San Francisco,161,0.0
+2026-12-25,Belmont,162,0.0
+2026-12-25,Lamar,163,0.0
+2026-12-25,UTEP,164,0.0
+2026-12-25,Bowling Green,165,0.0
+2026-12-25,Campbell,166,0.0
+2026-12-25,Cornell,167,0.0
+2026-12-25,Colgate,168,0.0
+2026-12-25,North Texas,169,0.0
+2026-12-25,Bethune-Cookman,170,0.0
+2026-12-25,San José State,171,0.0
+2026-12-25,Louisiana Tech,172,0.0
+2026-12-25,Florida International,173,0.0
+2026-12-25,East Tennessee State,174,0.0
+2026-12-25,Washington State,175,0.0
+2026-12-25,Eastern Michigan,176,0.0
+2026-12-25,Middle Tennessee,177,0.0
+2026-12-25,Massachusetts,178,0.0
+2026-12-25,Princeton,179,0.0
+2026-12-25,Texas A&M-Corpus Christi,180,0.0
+2026-12-25,Georgia State,181,0.0
+2026-12-25,Drake,182,0.0
+2026-12-25,Hawai'i,183,0.0
+2026-12-25,Cal State Northridge,184,0.0
+2026-12-25,Buffalo,185,0.0
+2026-12-25,Queens University,186,0.0
+2026-12-25,Northwestern,187,0.0
+2026-12-25,Charleston,188,0.0
+2026-12-25,Florida Gulf Coast,189,0.0
+2026-12-25,Mercer,190,0.0
+2026-12-25,Georgia Tech,191,0.0
+2026-12-25,Evansville,192,0.0
+2026-12-25,Elon,193,0.0
+2026-12-25,Duquesne,194,0.0
+2026-12-25,Northern Arizona,195,0.0
+2026-12-25,Idaho,196,0.0
+2026-12-25,Florida Atlantic,197,0.0
+2026-12-25,Northwestern State,198,0.0
+2026-12-25,American University,199,0.0
+2026-12-25,Toledo,200,0.0
+2026-12-25,UC Davis,201,0.0
+2026-12-25,Dartmouth,202,0.0
+2026-12-25,Denver,203,0.0
+2026-12-25,Oral Roberts,204,0.0
+2026-12-25,New Mexico State,205,0.0
+2026-12-25,Yale,206,0.0
+2026-12-25,Green Bay,207,0.0
+2026-12-25,Utah Valley,208,0.0
+2026-12-25,Samford,209,0.0
+2026-12-25,Tulane,210,0.0
+2026-12-25,Merrimack,211,0.0
+2026-12-25,Northeastern,212,0.0
+2026-12-25,Loyola Marymount,213,0.0
+2026-12-25,Chattanooga,214,0.0
+2026-12-25,Bellarmine,215,0.0
+2026-12-25,Howard,216,0.0
+2026-12-25,Abilene Christian,217,0.0
+2026-12-25,Longwood,218,0.0
+2026-12-25,Coastal Carolina,219,0.0
+2026-12-25,UT Rio Grande Valley,220,0.0
+2026-12-25,Presbyterian,221,0.0
+2026-12-25,Western Carolina,222,0.0
+2026-12-25,Utah,223,0.0
+2026-12-25,North Florida,224,0.0
+2026-12-25,Cal Poly,225,0.0
+2026-12-25,UMass Lowell,226,0.0
+2026-12-25,Jacksonville State,227,0.0
+2026-12-25,UAB,228,0.0
+2026-12-25,Radford,229,0.0
+2026-12-25,Portland,230,0.0
+2026-12-25,Tarleton State,231,0.0
+2026-12-25,Fresno State,232,0.0
+2026-12-25,IU Indianapolis,233,0.0
+2026-12-25,Youngstown State,234,0.0
+2026-12-25,Drexel,235,0.0
+2026-12-25,Fairfield,236,0.0
+2026-12-25,Vermont,237,0.0
+2026-12-25,Kansas City,238,0.0
+2026-12-25,Iona,239,0.0
+2026-12-25,South Dakota,240,0.0
+2026-12-25,Grambling,241,0.0
+2026-12-25,Utah Tech,242,0.0
+2026-12-25,UT Arlington,243,0.0
+2026-12-25,Northern Iowa,244,0.0
+2026-12-25,Hofstra,245,0.0
+2026-12-25,Charleston Southern,246,0.0
+2026-12-25,Montana,247,0.0
+2026-12-25,Air Force,248,0.0
+2026-12-25,VMI,249,0.0
+2026-12-25,Eastern Washington,250,0.0
+2026-12-25,North Carolina A&T,251,0.0
+2026-12-25,Sacramento State,252,0.0
+2026-12-25,Fairleigh Dickinson,253,0.0
+2026-12-25,Long Beach State,254,0.0
+2026-12-25,SIU Edwardsville,255,0.0
+2026-12-25,UC Riverside,256,0.0
+2026-12-25,Lafayette,257,0.0
+2026-12-25,Austin Peay,258,0.0
+2026-12-25,Louisiana,259,0.0
+2026-12-25,UNC Greensboro,260,0.0
+2026-12-25,La Salle,261,0.0
+2026-12-25,North Dakota State,262,0.0
+2026-12-25,Wofford,263,0.0
+2026-12-25,Brown,264,0.0
+2026-12-25,Omaha,265,0.0
+2026-12-25,Bryant,266,0.0
+2026-12-25,Little Rock,267,0.0
+2026-12-25,Milwaukee,268,0.0
+2026-12-25,Harvard,269,0.0
+2026-12-25,Georgia Southern,270,0.0
+2026-12-25,Lindenwood,271,0.0
+2026-12-25,Manhattan,272,0.0
+2026-12-25,South Alabama,273,0.0
+2026-12-25,Morehead State,274,0.0
+2026-12-25,Northern Kentucky,275,0.0
+2026-12-25,Winthrop,276,0.0
+2026-12-25,Troy,277,0.0
+2026-12-25,Southern Indiana,278,0.0
+2026-12-25,Monmouth,279,0.0
+2026-12-25,North Dakota,280,0.0
+2026-12-25,East Carolina,281,0.0
+2026-12-25,Northern Colorado,282,0.0
+2026-12-25,Central Michigan,283,0.0
+2026-12-25,SE Louisiana,284,0.0
+2026-12-25,New Hampshire,285,0.0
+2026-12-25,Indiana State,286,0.0
+2026-12-25,Stonehill,287,0.0
+2026-12-25,Eastern Kentucky,288,0.0
+2026-12-25,Mercyhurst,289,0.0
+2026-12-25,Lipscomb,290,0.0
+2026-12-25,Jacksonville,291,0.0
+2026-12-25,East Texas A&M,292,0.0
+2026-12-25,UC San Diego,293,0.0
+2026-12-25,Idaho State,294,0.0
+2026-12-25,Southern Miss,295,0.0
+2026-12-25,Binghamton,296,0.0
+2026-12-25,Lehigh,297,0.0
+2026-12-25,Marist,298,0.0
+2026-12-25,North Alabama,299,0.0
+2026-12-25,Bucknell,300,0.0
+2026-12-25,Le Moyne,301,0.0
+2026-12-25,Ball State,302,0.0
+2026-12-25,UNC Asheville,303,0.0
+2026-12-25,West Georgia,304,0.0
+2026-12-25,UTSA,305,0.0
+2026-12-25,California Baptist,306,0.0
+2026-12-25,Long Island University,307,0.0
+2026-12-25,Southeast Missouri State,308,0.0
+2026-12-25,Oakland,309,0.0
+2026-12-25,Delaware State,310,0.0
+2026-12-25,UL Monroe,311,0.0
+2026-12-25,Bradley,312,0.0
+2026-12-25,Stetson,313,0.0
+2026-12-25,Prairie View A&M,314,0.0
+2026-12-25,Alabama A&M,315,0.0
+2026-12-25,The Citadel,316,0.0
+2026-12-25,Western Illinois,317,0.0
+2026-12-25,Southern,318,0.0
+2026-12-25,New Orleans,319,0.0
+2026-12-25,Quinnipiac,320,0.0
+2026-12-25,Saint Peter's,321,0.0
+2026-12-25,Missouri State,322,0.0
+2026-12-25,Weber State,323,0.0
+2026-12-25,South Carolina State,324,0.0
+2026-12-25,Army,325,0.0
+2026-12-25,Texas Southern,326,0.0
+2026-12-25,Chicago State,327,0.0
+2026-12-25,Incarnate Word,328,0.0
+2026-12-25,Central Connecticut,329,0.0
+2026-12-25,Wagner,330,0.0
+2026-12-25,Niagara,331,0.0
+2026-12-25,Sacred Heart,332,0.0
+2026-12-25,South Carolina Upstate,333,0.0
+2026-12-25,UMBC,334,0.0
+2026-12-25,Hampton,335,0.0
+2026-12-25,Purdue Fort Wayne,336,0.0
+2026-12-25,Jackson State,337,0.0
+2026-12-25,Southern Utah,338,0.0
+2026-12-25,Cleveland State,339,0.0
+2026-12-25,Nicholls,340,0.0
+2026-12-25,UAlbany,341,0.0
+2026-12-25,Mississippi Valley State,342,0.0
+2026-12-25,Gardner-Webb,343,0.0
+2026-12-25,Norfolk State,344,0.0
+2026-12-25,Maine,345,0.0
+2026-12-25,New Haven,346,0.0
+2026-12-25,Navy,347,0.0
+2026-12-25,Eastern Illinois,348,0.0
+2026-12-25,Holy Cross,349,0.0
+2026-12-25,North Carolina Central,350,0.0
+2026-12-25,Loyola Maryland,351,0.0
+2026-12-25,Alabama State,352,0.0
+2026-12-25,NJIT,353,0.0
+2026-12-25,Coppin State,354,0.0
+2026-12-25,Robert Morris,355,0.0
+2026-12-25,Mount St. Mary's,356,0.0
+2026-12-25,Detroit Mercy,357,0.0
+2026-12-25,Rider,358,0.0
+2026-12-25,Morgan State,359,0.0
+2026-12-25,Canisius,360,0.0
+2026-12-25,Alcorn State,361,0.0
+2026-12-25,Maryland Eastern Shore,362,0.0
+2026-12-25,Florida A&M,363,0.0
+2026-12-25,Arkansas-Pine Bluff,364,0.0

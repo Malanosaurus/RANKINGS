@@ -8,8 +8,8 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-23|Air Force|UTSA,2026-12-23,Air Force,UTSA,UTSA,51.3,0.4,Air Force,0,0
 2026-12-23|Oregon State|Stanford,2026-12-23,Oregon State,Stanford,Oregon State,68.1,6.3,Stanford,0,0
 2026-12-23|New Mexico|Liberty,2026-12-23,New Mexico,Liberty,Liberty,52.5,0.8,New Mexico,0,0
-2026-12-24|Tulane|Wyoming,2026-12-24,Tulane,Wyoming,Wyoming,54.1,1.4,,,0
-2026-12-24|UNLV|San Diego State,2026-12-24,UNLV,San Diego State,UNLV,59.0,3.1,,,0
+2026-12-24|Tulane|Wyoming,2026-12-24,Tulane,Wyoming,Wyoming,54.1,1.4,Wyoming,1,0
+2026-12-24|UNLV|San Diego State,2026-12-24,UNLV,San Diego State,UNLV,59.0,3.1,UNLV,1,0
 2026-12-26|Northwestern|Virginia,2026-12-26,Northwestern,Virginia,Northwestern,55.1,1.7,,,0
 2026-12-26|Pittsburgh|James Madison,2026-12-26,Pittsburgh,James Madison,James Madison,74.7,9.0,,,0
 2026-12-26|North Carolina|Illinois,2026-12-26,North Carolina,Illinois,North Carolina,58.7,3.0,,,0
@@ -25,3 +25,6 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-30|Utah|Miami,2026-12-30,Utah,Miami,Utah,50.3,0.1,,,0
 2026-12-31|Nebraska|Florida,2026-12-31,Nebraska,Florida,Nebraska,54.4,1.5,,,0
 2026-12-31|UCLA|SMU,2026-12-31,UCLA,SMU,UCLA,57.1,2.4,,,0
+2026-12-31|Ole Miss|USC,2026-12-31,Ole Miss,USC,Ole Miss,52.4,0.8,,,0
+2026-12-31|Missouri|Baylor,2026-12-31,Missouri,Baylor,Missouri,51.2,0.4,,,0
+2027-01-01|Notre Dame|Iowa,2027-01-01,Notre Dame,Iowa,Notre Dame,64.2,4.9,,,0
