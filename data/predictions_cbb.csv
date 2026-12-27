@@ -144,3 +144,60 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-28|Arizona|Incarnate Word,2026-12-28,Arizona,Incarnate Word,Arizona,99.8,32.7,,,0
 2026-12-28|Washington|Cornell,2026-12-28,Washington,Cornell,Washington,72.4,6.7,,,0
 2026-12-29|Clemson|Virginia,2026-12-29,Clemson,Virginia,Virginia,87.0,12.6,,,1
+2026-12-29|Bryant|Harvard,2026-12-29,Bryant,Harvard,Bryant,60.7,3.1,,,0
+2026-12-29|Dartmouth|Stonehill,2026-12-29,Dartmouth,Stonehill,Dartmouth,76.7,8.2,,,0
+2026-12-29|Houston|Texas A&M-Corpus Christi,2026-12-29,Houston,Texas A&M-Corpus Christi,Houston,98.6,24.7,,,0
+2026-12-29|Oklahoma State|Houston Christian,2026-12-29,Oklahoma State,Houston Christian,Oklahoma State,93.0,16.6,,,0
+2026-12-29|Cincinnati|Bethune-Cookman,2026-12-29,Cincinnati,Bethune-Cookman,Cincinnati,93.3,16.8,,,0
+2026-12-29|South Carolina|South Carolina State,2026-12-29,South Carolina,South Carolina State,South Carolina,97.4,21.7,,,0
+2026-12-29|Rutgers|Delaware State,2026-12-29,Rutgers,Delaware State,Rutgers,97.5,22.0,,,0
+2026-12-29|Florida|Long Island University,2026-12-29,Florida,Long Island University,Florida,99.4,28.1,,,0
+2026-12-29|UMBC|Coppin State,2026-12-29,UMBC,Coppin State,UMBC,68.7,5.5,,,0
+2026-12-29|Florida State|Syracuse,2026-12-29,Florida State,Syracuse,Syracuse,61.3,3.2,,,1
+2026-12-29|Brown|Maine,2026-12-29,Brown,Maine,Brown,77.9,8.6,,,0
+2026-12-29|UAlbany|Columbia,2026-12-29,UAlbany,Columbia,Columbia,80.3,9.6,,,1
+2026-12-29|Maryland|Radford,2026-12-29,Maryland,Radford,Maryland,85.1,11.7,,,0
+2026-12-29|Tennessee|Norfolk State,2026-12-29,Tennessee,Norfolk State,Tennessee,99.1,26.6,,,0
+2026-12-29|Belmont|Northern Iowa,2026-12-29,Belmont,Northern Iowa,Belmont,77.3,8.4,,,0
+2026-12-29|Merrimack|Iona,2026-12-29,Merrimack,Iona,Merrimack,66.0,4.6,,,0
+2026-12-29|Mount St. Mary's|Marist,2026-12-29,Mount St. Mary's,Marist,Marist,59.6,2.7,,,1
+2026-12-29|Massachusetts|Akron,2026-12-29,Massachusetts,Akron,Akron,62.3,3.5,,,1
+2026-12-29|Villanova|Fairleigh Dickinson,2026-12-29,Villanova,Fairleigh Dickinson,Villanova,93.6,17.0,,,0
+2026-12-29|Baylor|Mississippi Valley State,2026-12-29,Baylor,Mississippi Valley State,Baylor,99.2,27.0,,,0
+2026-12-29|Georgia|North Florida,2026-12-29,Georgia,North Florida,Georgia,91.8,15.6,,,0
+2026-12-29|Illinois|Seattle U,2026-12-29,Illinois,Seattle U,Illinois,97.2,21.4,,,0
+2026-12-29|Indiana State|Drake,2026-12-29,Indiana State,Drake,Drake,62.5,3.6,,,1
+2026-12-29|Fairfield|Siena,2026-12-29,Fairfield,Siena,Siena,60.9,3.1,,,1
+2026-12-29|Rider|Quinnipiac,2026-12-29,Rider,Quinnipiac,Quinnipiac,55.6,1.6,,,1
+2026-12-29|Stephen F. Austin|Northwestern State,2026-12-29,Stephen F. Austin,Northwestern State,Stephen F. Austin,71.7,6.4,,,0
+2026-12-29|Murray State|UIC,2026-12-29,Murray State,UIC,Murray State,90.9,14.9,,,0
+2026-12-29|Arkansas|UT Rio Grande Valley,2026-12-29,Arkansas,UT Rio Grande Valley,Arkansas,94.2,17.6,,,0
+2026-12-29|Minnesota|UTSA,2026-12-29,Minnesota,UTSA,Minnesota,98.3,23.7,,,0
+2026-12-29|Northwestern|Chicago State,2026-12-29,Northwestern,Chicago State,Northwestern,86.0,12.1,,,0
+2026-12-29|Vanderbilt|Alcorn State,2026-12-29,Vanderbilt,Alcorn State,Vanderbilt,100.0,42.5,,,0
+2026-12-29|Iowa State|New Hampshire,2026-12-29,Iowa State,New Hampshire,Iowa State,99.0,25.9,,,0
+2026-12-29|Kansas State|Omaha,2026-12-29,Kansas State,Omaha,Kansas State,84.9,11.6,,,0
+2026-12-29|Texas|East Texas A&M,2026-12-29,Texas,East Texas A&M,Texas,99.5,29.1,,,0
+2026-12-29|Michigan State|Pennsylvania,2026-12-29,Michigan State,Pennsylvania,Michigan State,92.3,15.9,,,0
+2026-12-29|Colorado|Denver,2026-12-29,Colorado,Denver,Colorado,88.9,13.7,,,0
+2026-12-29|TCU|Oral Roberts,2026-12-29,TCU,Oral Roberts,TCU,95.1,18.5,,,0
+2026-12-29|Evansville|Illinois State,2026-12-29,Evansville,Illinois State,Illinois State,61.8,3.3,,,1
+2026-12-29|Kansas|New Orleans,2026-12-29,Kansas,New Orleans,Kansas,99.8,31.8,,,0
+2026-12-29|Miami|NC State,2026-12-29,Miami,NC State,Miami,77.9,8.6,,,0
+2026-12-29|Texas A&M|Prairie View A&M,2026-12-29,Texas A&M,Prairie View A&M,Texas A&M,99.0,26.1,,,0
+2026-12-29|Auburn|Morgan State,2026-12-29,Auburn,Morgan State,Auburn,99.9,33.4,,,0
+2026-12-29|Iowa|South Dakota,2026-12-29,Iowa,South Dakota,Iowa,96.3,20.1,,,0
+2026-12-29|Utah State|Pacific,2026-12-29,Utah State,Pacific,Utah State,96.5,20.2,,,0
+2026-12-29|Boise State|Lamar,2026-12-29,Boise State,Lamar,Boise State,81.8,10.2,,,0
+2026-12-29|Arizona State|Southern Illinois,2026-12-29,Arizona State,Southern Illinois,Arizona State,84.6,11.4,,,0
+2026-12-29|Bradley|Valparaiso,2026-12-29,Bradley,Valparaiso,Valparaiso,74.4,7.4,,,1
+2026-12-29|UC Irvine|Fresno State,2026-12-29,UC Irvine,Fresno State,UC Irvine,84.2,11.2,,,0
+2026-12-29|Nevada|South Dakota State,2026-12-29,Nevada,South Dakota State,Nevada,83.6,11.0,,,0
+2026-12-29|Saint Mary's|Princeton,2026-12-29,Saint Mary's,Princeton,Saint Mary's,89.0,13.8,,,0
+2026-12-29|UCLA|San Diego State,2026-12-29,UCLA,San Diego State,UCLA,75.6,7.8,,,0
+2026-12-29|Loyola Marymount|Pepperdine,2026-12-29,Loyola Marymount,Pepperdine,Pepperdine,57.7,2.2,,,1
+2026-12-29|Utah|Air Force,2026-12-29,Utah,Air Force,Utah,66.9,4.9,,,0
+2026-12-29|Alabama|Samford,2026-12-29,Alabama,Samford,Alabama,92.5,16.2,,,0
+2026-12-29|San Francisco|Yale,2026-12-29,San Francisco,Yale,San Francisco,71.0,6.2,,,0
+2026-12-30|Michigan|Toledo,2026-12-30,Michigan,Toledo,Michigan,90.8,14.9,,,0
+2026-12-30|Western Carolina|Chattanooga,2026-12-30,Western Carolina,Chattanooga,Western Carolina,59.3,2.6,,,1
