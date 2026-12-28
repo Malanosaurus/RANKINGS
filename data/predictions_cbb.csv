@@ -201,3 +201,77 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-29|San Francisco|Yale,2026-12-29,San Francisco,Yale,San Francisco,71.0,6.2,,,0
 2026-12-30|Michigan|Toledo,2026-12-30,Michigan,Toledo,Michigan,90.8,14.9,,,0
 2026-12-30|Western Carolina|Chattanooga,2026-12-30,Western Carolina,Chattanooga,Western Carolina,59.3,2.6,,,1
+2026-12-30|Loyola Maryland|Boston University,2026-12-30,Loyola Maryland,Boston University,Boston University,86.4,12.3,,,1
+2026-12-30|Nebraska|New Haven,2026-12-30,Nebraska,New Haven,Nebraska,99.8,33.0,,,0
+2026-12-30|Notre Dame|Stanford,2026-12-30,Notre Dame,Stanford,Notre Dame,72.8,6.8,,,0
+2026-12-30|Holy Cross|Army,2026-12-30,Holy Cross,Army,Holy Cross,51.2,0.3,,,1
+2026-12-30|Rice|Temple,2026-12-30,Rice,Temple,Rice,60.5,3.0,,,1
+2026-12-30|Ohio State|Oregon,2026-12-30,Ohio State,Oregon,Ohio State,70.9,6.2,,,0
+2026-12-30|Navy|Lafayette,2026-12-30,Navy,Lafayette,Lafayette,62.1,3.5,,,1
+2026-12-30|DePaul|Seton Hall,2026-12-30,DePaul,Seton Hall,DePaul,59.6,2.7,,,1
+2026-12-30|North Carolina|California,2026-12-30,North Carolina,California,North Carolina,59.4,2.7,,,1
+2026-12-30|Lehigh|American University,2026-12-30,Lehigh,American University,American University,61.1,3.2,,,1
+2026-12-30|Mercer|East Tennessee State,2026-12-30,Mercer,East Tennessee State,Mercer,57.1,2.0,,,1
+2026-12-30|Youngstown State|Northern Illinois,2026-12-30,Youngstown State,Northern Illinois,Northern Illinois,62.2,3.5,,,1
+2026-12-30|Purdue|USC,2026-12-30,Purdue,USC,USC,62.6,3.6,,,1
+2026-12-30|Providence|St. John's,2026-12-30,Providence,St. John's,St. John's,69.1,5.6,,,1
+2026-12-30|VMI|Furman,2026-12-30,VMI,Furman,Furman,71.3,6.3,,,1
+2026-12-30|Wofford|Tennessee Tech,2026-12-30,Wofford,Tennessee Tech,Tennessee Tech,84.7,11.5,,,1
+2026-12-30|George Mason|Richmond,2026-12-30,George Mason,Richmond,George Mason,71.2,6.3,,,0
+2026-12-30|Saint Joseph's|Rhode Island,2026-12-30,Saint Joseph's,Rhode Island,Saint Joseph's,60.0,2.8,,,1
+2026-12-30|Dayton|La Salle,2026-12-30,Dayton,La Salle,Dayton,85.6,11.9,,,0
+2026-12-30|Duquesne|Davidson,2026-12-30,Duquesne,Davidson,Davidson,75.1,7.6,,,1
+2026-12-30|Bucknell|Colgate,2026-12-30,Bucknell,Colgate,Colgate,68.5,5.4,,,1
+2026-12-30|UNC Greensboro|The Citadel,2026-12-30,UNC Greensboro,The Citadel,UNC Greensboro,72.8,6.8,,,0
+2026-12-30|Northern Kentucky|IU Indianapolis,2026-12-30,Northern Kentucky,IU Indianapolis,Northern Kentucky,50.0,0.0,,,1
+2026-12-30|Oakland|Green Bay,2026-12-30,Oakland,Green Bay,Green Bay,63.9,4.0,,,1
+2026-12-30|Detroit Mercy|Milwaukee,2026-12-30,Detroit Mercy,Milwaukee,Milwaukee,66.2,4.7,,,1
+2026-12-30|Cleveland State|Wright State,2026-12-30,Cleveland State,Wright State,Wright State,90.0,14.4,,,1
+2026-12-30|Purdue Fort Wayne|Robert Morris,2026-12-30,Purdue Fort Wayne,Robert Morris,Purdue Fort Wayne,68.9,5.5,,,0
+2026-12-30|Fordham|Saint Louis,2026-12-30,Fordham,Saint Louis,Saint Louis,57.8,2.2,,,1
+2026-12-30|UAB|Tulane,2026-12-30,UAB,Tulane,UAB,56.7,1.9,,,1
+2026-12-30|Georgia Tech|Duke,2026-12-30,Georgia Tech,Duke,Duke,94.0,17.4,,,1
+2026-12-30|Tulsa|South Florida,2026-12-30,Tulsa,South Florida,Tulsa,69.6,5.8,,,0
+2026-12-30|Georgetown|Xavier,2026-12-30,Georgetown,Xavier,Xavier,55.4,1.5,,,1
+2026-12-30|Wisconsin|Colorado State,2026-12-30,Wisconsin,Colorado State,Wisconsin,73.7,7.1,,,0
+2026-12-30|Virginia Tech|Louisville,2026-12-30,Virginia Tech,Louisville,Virginia Tech,61.9,3.4,,,0
+2026-12-30|Loyola Chicago|George Washington,2026-12-30,Loyola Chicago,George Washington,George Washington,61.6,3.3,,,1
+2026-12-30|St. Bonaventure|VCU,2026-12-30,St. Bonaventure,VCU,VCU,59.4,2.7,,,1
+2026-12-30|Little Rock|Stetson,2026-12-30,Little Rock,Stetson,Little Rock,70.9,6.2,,,0
+2026-12-30|UT Martin|Morehead State,2026-12-30,UT Martin,Morehead State,UT Martin,84.7,11.4,,,0
+2026-12-30|SIU Edwardsville|Lindenwood,2026-12-30,SIU Edwardsville,Lindenwood,SIU Edwardsville,63.9,4.0,,,0
+2026-12-30|Memphis|East Carolina,2026-12-30,Memphis,East Carolina,Memphis,96.1,19.7,,,0
+2026-12-31|Georgia State|Southern Miss,2026-12-31,Georgia State,Southern Miss,Georgia State,81.5,10.1,,,0
+2026-12-31|App State|Troy,2026-12-31,App State,Troy,App State,87.1,12.7,,,0
+2026-12-31|Stony Brook|Monmouth,2026-12-31,Stony Brook,Monmouth,Stony Brook,86.2,12.2,,,0
+2026-12-31|William & Mary|Drexel,2026-12-31,William & Mary,Drexel,William & Mary,78.0,8.7,,,0
+2026-12-31|Central Arkansas|Florida Gulf Coast,2026-12-31,Central Arkansas,Florida Gulf Coast,Central Arkansas,73.6,7.1,,,0
+2026-12-31|Elon|North Carolina A&T,2026-12-31,Elon,North Carolina A&T,Elon,72.5,6.7,,,0
+2026-12-31|UNC Wilmington|Campbell,2026-12-31,UNC Wilmington,Campbell,UNC Wilmington,78.3,8.8,,,0
+2026-12-31|Old Dominion|UL Monroe,2026-12-31,Old Dominion,UL Monroe,Old Dominion,94.3,17.7,,,0
+2026-12-31|James Madison|Arkansas State,2026-12-31,James Madison,Arkansas State,James Madison,70.8,6.1,,,0
+2026-12-31|Queens University|Austin Peay,2026-12-31,Queens University,Austin Peay,Queens University,75.7,7.8,,,0
+2026-12-31|Bellarmine|North Alabama,2026-12-31,Bellarmine,North Alabama,Bellarmine,77.1,8.3,,,0
+2026-12-31|Georgia Southern|Louisiana,2026-12-31,Georgia Southern,Louisiana,Georgia Southern,58.0,2.3,,,1
+2026-12-31|UT Arlington|Jacksonville,2026-12-31,UT Arlington,Jacksonville,UT Arlington,70.3,6.0,,,0
+2026-12-31|Coastal Carolina|Louisiana Tech,2026-12-31,Coastal Carolina,Louisiana Tech,Louisiana Tech,50.1,0.0,,,1
+2026-12-31|Lipscomb|West Georgia,2026-12-31,Lipscomb,West Georgia,Lipscomb,64.3,4.1,,,0
+2026-12-31|Sam Houston|Missouri State,2026-12-31,Sam Houston,Missouri State,Sam Houston,94.5,17.9,,,0
+2026-12-31|New Mexico State|Florida International,2026-12-31,New Mexico State,Florida International,New Mexico State,53.5,1.0,,,1
+2026-12-31|Marshall|South Alabama,2026-12-31,Marshall,South Alabama,Marshall,85.4,11.8,,,0
+2026-12-31|Sacramento State|Cal State Northridge,2026-12-31,Sacramento State,Cal State Northridge,Cal State Northridge,55.8,1.6,,,1
+2026-12-31|Charleston|Northeastern,2026-12-31,Charleston,Northeastern,Charleston,66.0,4.6,,,0
+2026-12-31|Utah Valley|Cal State Bakersfield,2026-12-31,Utah Valley,Cal State Bakersfield,Cal State Bakersfield,51.4,0.4,,,1
+2026-12-31|Weber State|Northern Arizona,2026-12-31,Weber State,Northern Arizona,Northern Arizona,68.0,5.2,,,1
+2026-12-31|Abilene Christian|North Florida,2026-12-31,Abilene Christian,North Florida,Abilene Christian,61.7,3.3,,,0
+2026-12-31|Montana State|Portland State,2026-12-31,Montana State,Portland State,Montana State,67.5,5.1,,,0
+2026-12-31|Eastern Illinois|Southeast Missouri State,2026-12-31,Eastern Illinois,Southeast Missouri State,Southeast Missouri State,51.7,0.5,,,1
+2026-12-31|UC Riverside|Cal Poly,2026-12-31,UC Riverside,Cal Poly,UC Riverside,52.8,0.8,,,1
+2026-12-31|Jacksonville State|Middle Tennessee,2026-12-31,Jacksonville State,Middle Tennessee,Middle Tennessee,50.2,0.1,,,1
+2026-12-31|Cal State Fullerton|UC San Diego,2026-12-31,Cal State Fullerton,UC San Diego,Cal State Fullerton,89.2,13.9,,,0
+2026-12-31|Creighton|Marquette,2026-12-31,Creighton,Marquette,Marquette,61.3,3.2,,,1
+2026-12-31|Eastern Washington|Southern Utah,2026-12-31,Eastern Washington,Southern Utah,Eastern Washington,78.1,8.7,,,0
+2026-12-31|Kennesaw State|Western Kentucky,2026-12-31,Kennesaw State,Western Kentucky,Western Kentucky,52.7,0.8,,,1
+2026-12-31|Florida Atlantic|Charlotte,2026-12-31,Florida Atlantic,Charlotte,Charlotte,65.0,4.3,,,1
+2026-12-31|Montana|Northern Colorado,2026-12-31,Montana,Northern Colorado,Montana,67.6,5.1,,,0
+2026-12-31|Long Beach State|UC Irvine,2026-12-31,Long Beach State,UC Irvine,UC Irvine,73.4,7.0,,,1
