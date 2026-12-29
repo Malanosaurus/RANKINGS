@@ -133,20 +133,20 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-23|Seton Hall|St. John's,2026-12-23,Seton Hall,St. John's,St. John's,57.3,2.1,St. John's,1,1
 2026-12-21|Howard|Omaha,2026-12-21,Howard,Omaha,Howard,60.1,2.9,Howard,1,0
 2026-12-21|UTEP|Kent State,2026-12-21,UTEP,Kent State,UTEP,60.6,3.0,Kent State,0,0
-2026-12-28|Old Dominion|Charleston Southern,2026-12-28,Old Dominion,Charleston Southern,Old Dominion,88.0,13.1,,,0
-2026-12-28|Ole Miss|Jackson State,2026-12-28,Ole Miss,Jackson State,Ole Miss,99.8,32.5,,,0
-2026-12-28|Kentucky|Gardner-Webb,2026-12-28,Kentucky,Gardner-Webb,Kentucky,99.0,26.2,,,0
-2026-12-28|Texas Tech|Mississippi Valley State,2026-12-28,Texas Tech,Mississippi Valley State,Texas Tech,99.5,29.2,,,0
-2026-12-28|Central Arkansas|Stetson,2026-12-28,Central Arkansas,Stetson,Central Arkansas,91.5,15.4,,,0
-2026-12-28|Mississippi State|Campbell,2026-12-28,Mississippi State,Campbell,Mississippi State,88.5,13.5,,,0
-2026-12-28|LSU|Washington State,2026-12-28,LSU,Washington State,LSU,96.8,20.7,,,0
-2026-12-28|Oklahoma|UL Monroe,2026-12-28,Oklahoma,UL Monroe,Oklahoma,95.3,18.7,,,0
-2026-12-28|Arizona|Incarnate Word,2026-12-28,Arizona,Incarnate Word,Arizona,99.8,32.7,,,0
-2026-12-28|Washington|Cornell,2026-12-28,Washington,Cornell,Washington,72.4,6.7,,,0
-2026-12-29|Clemson|Virginia,2026-12-29,Clemson,Virginia,Virginia,87.0,12.6,,,1
-2026-12-29|Bryant|Harvard,2026-12-29,Bryant,Harvard,Bryant,60.7,3.1,,,0
+2026-12-28|Old Dominion|Charleston Southern,2026-12-28,Old Dominion,Charleston Southern,Old Dominion,88.0,13.1,Old Dominion,1,0
+2026-12-28|Ole Miss|Jackson State,2026-12-28,Ole Miss,Jackson State,Ole Miss,99.8,32.5,Ole Miss,1,0
+2026-12-28|Kentucky|Gardner-Webb,2026-12-28,Kentucky,Gardner-Webb,Kentucky,99.0,26.2,Kentucky,1,0
+2026-12-28|Texas Tech|Mississippi Valley State,2026-12-28,Texas Tech,Mississippi Valley State,Texas Tech,99.5,29.2,Texas Tech,1,0
+2026-12-28|Central Arkansas|Stetson,2026-12-28,Central Arkansas,Stetson,Central Arkansas,91.5,15.4,Central Arkansas,1,0
+2026-12-28|Mississippi State|Campbell,2026-12-28,Mississippi State,Campbell,Mississippi State,88.5,13.5,Mississippi State,1,0
+2026-12-28|LSU|Washington State,2026-12-28,LSU,Washington State,LSU,96.8,20.7,LSU,1,0
+2026-12-28|Oklahoma|UL Monroe,2026-12-28,Oklahoma,UL Monroe,Oklahoma,95.3,18.7,Oklahoma,1,0
+2026-12-28|Arizona|Incarnate Word,2026-12-28,Arizona,Incarnate Word,Arizona,99.8,32.7,Arizona,1,0
+2026-12-28|Washington|Cornell,2026-12-28,Washington,Cornell,Washington,72.4,6.7,Washington,1,0
+2026-12-29|Clemson|Virginia,2026-12-29,Clemson,Virginia,Virginia,87.0,12.6,Virginia,1,1
+2026-12-29|Bryant|Harvard,2026-12-29,Bryant,Harvard,Bryant,60.7,3.1,Harvard,0,0
 2026-12-29|Dartmouth|Stonehill,2026-12-29,Dartmouth,Stonehill,Dartmouth,76.7,8.2,,,0
-2026-12-29|Houston|Texas A&M-Corpus Christi,2026-12-29,Houston,Texas A&M-Corpus Christi,Houston,98.6,24.7,,,0
+2026-12-29|Houston|Texas A&M-Corpus Christi,2026-12-29,Houston,Texas A&M-Corpus Christi,Houston,98.6,24.7,Houston,1,0
 2026-12-29|Oklahoma State|Houston Christian,2026-12-29,Oklahoma State,Houston Christian,Oklahoma State,93.0,16.6,,,0
 2026-12-29|Cincinnati|Bethune-Cookman,2026-12-29,Cincinnati,Bethune-Cookman,Cincinnati,93.3,16.8,,,0
 2026-12-29|South Carolina|South Carolina State,2026-12-29,South Carolina,South Carolina State,South Carolina,97.4,21.7,,,0
@@ -275,3 +275,17 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-31|Florida Atlantic|Charlotte,2026-12-31,Florida Atlantic,Charlotte,Charlotte,65.0,4.3,,,1
 2026-12-31|Montana|Northern Colorado,2026-12-31,Montana,Northern Colorado,Montana,67.6,5.1,,,0
 2026-12-31|Long Beach State|UC Irvine,2026-12-31,Long Beach State,UC Irvine,UC Irvine,73.4,7.0,,,1
+2026-12-30|Massachusetts|Akron,2026-12-30,Massachusetts,Akron,Akron,62.4,3.5,,,1
+2026-12-31|Butler|UConn,2026-12-31,Butler,UConn,UConn,67.1,5.0,,,1
+2026-12-31|Gonzaga|Cornell,2026-12-31,Gonzaga,Cornell,Gonzaga,95.1,18.5,,,0
+2026-12-31|Wichita State|North Texas,2026-12-31,Wichita State,North Texas,Wichita State,86.5,12.4,,,0
+2026-12-31|Southern Indiana|Tennessee State,2026-12-31,Southern Indiana,Tennessee State,Tennessee State,70.3,6.0,,,1
+2026-12-31|Idaho|Utah Tech,2026-12-31,Idaho,Utah Tech,Idaho,69.8,5.8,,,0
+2026-12-31|California Baptist|UC Santa Barbara,2026-12-31,California Baptist,UC Santa Barbara,UC Santa Barbara,88.1,13.2,,,1
+2027-01-01|South Carolina Upstate|UNC Asheville,2027-01-01,South Carolina Upstate,UNC Asheville,South Carolina Upstate,53.8,1.1,,,1
+2027-01-01|Quinnipiac|Saint Peter's,2027-01-01,Quinnipiac,Saint Peter's,Quinnipiac,60.7,3.0,,,0
+2027-01-01|Sacred Heart|Niagara,2027-01-01,Sacred Heart,Niagara,Sacred Heart,60.3,2.9,,,1
+2027-01-01|Manhattan|Merrimack,2027-01-01,Manhattan,Merrimack,Merrimack,54.2,1.2,,,1
+2027-01-01|Winthrop|Gardner-Webb,2027-01-01,Winthrop,Gardner-Webb,Winthrop,73.1,6.9,,,0
+2027-01-01|Marist|Canisius,2027-01-01,Marist,Canisius,Marist,85.5,11.8,,,0
+2027-01-01|Siena|Iona,2027-01-01,Siena,Iona,Siena,79.5,9.2,,,0
