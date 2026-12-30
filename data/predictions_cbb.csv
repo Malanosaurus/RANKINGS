@@ -145,72 +145,72 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-28|Washington|Cornell,2026-12-28,Washington,Cornell,Washington,72.4,6.7,Washington,1,0
 2026-12-29|Clemson|Virginia,2026-12-29,Clemson,Virginia,Virginia,87.0,12.6,Virginia,1,1
 2026-12-29|Bryant|Harvard,2026-12-29,Bryant,Harvard,Bryant,60.7,3.1,Harvard,0,0
-2026-12-29|Dartmouth|Stonehill,2026-12-29,Dartmouth,Stonehill,Dartmouth,76.7,8.2,,,0
+2026-12-29|Dartmouth|Stonehill,2026-12-29,Dartmouth,Stonehill,Dartmouth,76.7,8.2,Stonehill,0,0
 2026-12-29|Houston|Texas A&M-Corpus Christi,2026-12-29,Houston,Texas A&M-Corpus Christi,Houston,98.6,24.7,Houston,1,0
-2026-12-29|Oklahoma State|Houston Christian,2026-12-29,Oklahoma State,Houston Christian,Oklahoma State,93.0,16.6,,,0
-2026-12-29|Cincinnati|Bethune-Cookman,2026-12-29,Cincinnati,Bethune-Cookman,Cincinnati,93.3,16.8,,,0
-2026-12-29|South Carolina|South Carolina State,2026-12-29,South Carolina,South Carolina State,South Carolina,97.4,21.7,,,0
-2026-12-29|Rutgers|Delaware State,2026-12-29,Rutgers,Delaware State,Rutgers,97.5,22.0,,,0
-2026-12-29|Florida|Long Island University,2026-12-29,Florida,Long Island University,Florida,99.4,28.1,,,0
-2026-12-29|UMBC|Coppin State,2026-12-29,UMBC,Coppin State,UMBC,68.7,5.5,,,0
-2026-12-29|Florida State|Syracuse,2026-12-29,Florida State,Syracuse,Syracuse,61.3,3.2,,,1
-2026-12-29|Brown|Maine,2026-12-29,Brown,Maine,Brown,77.9,8.6,,,0
-2026-12-29|UAlbany|Columbia,2026-12-29,UAlbany,Columbia,Columbia,80.3,9.6,,,1
-2026-12-29|Maryland|Radford,2026-12-29,Maryland,Radford,Maryland,85.1,11.7,,,0
-2026-12-29|Tennessee|Norfolk State,2026-12-29,Tennessee,Norfolk State,Tennessee,99.1,26.6,,,0
-2026-12-29|Belmont|Northern Iowa,2026-12-29,Belmont,Northern Iowa,Belmont,77.3,8.4,,,0
-2026-12-29|Merrimack|Iona,2026-12-29,Merrimack,Iona,Merrimack,66.0,4.6,,,0
-2026-12-29|Mount St. Mary's|Marist,2026-12-29,Mount St. Mary's,Marist,Marist,59.6,2.7,,,1
+2026-12-29|Oklahoma State|Houston Christian,2026-12-29,Oklahoma State,Houston Christian,Oklahoma State,93.0,16.6,Oklahoma State,1,0
+2026-12-29|Cincinnati|Bethune-Cookman,2026-12-29,Cincinnati,Bethune-Cookman,Cincinnati,93.3,16.8,Cincinnati,1,0
+2026-12-29|South Carolina|South Carolina State,2026-12-29,South Carolina,South Carolina State,South Carolina,97.4,21.7,South Carolina,1,0
+2026-12-29|Rutgers|Delaware State,2026-12-29,Rutgers,Delaware State,Rutgers,97.5,22.0,Rutgers,1,0
+2026-12-29|Florida|Long Island University,2026-12-29,Florida,Long Island University,Florida,99.4,28.1,Florida,1,0
+2026-12-29|UMBC|Coppin State,2026-12-29,UMBC,Coppin State,UMBC,68.7,5.5,Coppin State,0,0
+2026-12-29|Florida State|Syracuse,2026-12-29,Florida State,Syracuse,Syracuse,61.3,3.2,Florida State,0,1
+2026-12-29|Brown|Maine,2026-12-29,Brown,Maine,Brown,77.9,8.6,Brown,1,0
+2026-12-29|UAlbany|Columbia,2026-12-29,UAlbany,Columbia,Columbia,80.3,9.6,Columbia,1,1
+2026-12-29|Maryland|Radford,2026-12-29,Maryland,Radford,Maryland,85.1,11.7,Maryland,1,0
+2026-12-29|Tennessee|Norfolk State,2026-12-29,Tennessee,Norfolk State,Tennessee,99.1,26.6,Tennessee,1,0
+2026-12-29|Belmont|Northern Iowa,2026-12-29,Belmont,Northern Iowa,Belmont,77.3,8.4,Northern Iowa,0,0
+2026-12-29|Merrimack|Iona,2026-12-29,Merrimack,Iona,Merrimack,66.0,4.6,Merrimack,1,0
+2026-12-29|Mount St. Mary's|Marist,2026-12-29,Mount St. Mary's,Marist,Marist,59.6,2.7,Mount St. Mary's,0,1
 2026-12-29|Massachusetts|Akron,2026-12-29,Massachusetts,Akron,Akron,62.3,3.5,,,1
-2026-12-29|Villanova|Fairleigh Dickinson,2026-12-29,Villanova,Fairleigh Dickinson,Villanova,93.6,17.0,,,0
-2026-12-29|Baylor|Mississippi Valley State,2026-12-29,Baylor,Mississippi Valley State,Baylor,99.2,27.0,,,0
-2026-12-29|Georgia|North Florida,2026-12-29,Georgia,North Florida,Georgia,91.8,15.6,,,0
-2026-12-29|Illinois|Seattle U,2026-12-29,Illinois,Seattle U,Illinois,97.2,21.4,,,0
-2026-12-29|Indiana State|Drake,2026-12-29,Indiana State,Drake,Drake,62.5,3.6,,,1
-2026-12-29|Fairfield|Siena,2026-12-29,Fairfield,Siena,Siena,60.9,3.1,,,1
-2026-12-29|Rider|Quinnipiac,2026-12-29,Rider,Quinnipiac,Quinnipiac,55.6,1.6,,,1
-2026-12-29|Stephen F. Austin|Northwestern State,2026-12-29,Stephen F. Austin,Northwestern State,Stephen F. Austin,71.7,6.4,,,0
-2026-12-29|Murray State|UIC,2026-12-29,Murray State,UIC,Murray State,90.9,14.9,,,0
-2026-12-29|Arkansas|UT Rio Grande Valley,2026-12-29,Arkansas,UT Rio Grande Valley,Arkansas,94.2,17.6,,,0
-2026-12-29|Minnesota|UTSA,2026-12-29,Minnesota,UTSA,Minnesota,98.3,23.7,,,0
-2026-12-29|Northwestern|Chicago State,2026-12-29,Northwestern,Chicago State,Northwestern,86.0,12.1,,,0
-2026-12-29|Vanderbilt|Alcorn State,2026-12-29,Vanderbilt,Alcorn State,Vanderbilt,100.0,42.5,,,0
-2026-12-29|Iowa State|New Hampshire,2026-12-29,Iowa State,New Hampshire,Iowa State,99.0,25.9,,,0
-2026-12-29|Kansas State|Omaha,2026-12-29,Kansas State,Omaha,Kansas State,84.9,11.6,,,0
-2026-12-29|Texas|East Texas A&M,2026-12-29,Texas,East Texas A&M,Texas,99.5,29.1,,,0
-2026-12-29|Michigan State|Pennsylvania,2026-12-29,Michigan State,Pennsylvania,Michigan State,92.3,15.9,,,0
-2026-12-29|Colorado|Denver,2026-12-29,Colorado,Denver,Colorado,88.9,13.7,,,0
-2026-12-29|TCU|Oral Roberts,2026-12-29,TCU,Oral Roberts,TCU,95.1,18.5,,,0
-2026-12-29|Evansville|Illinois State,2026-12-29,Evansville,Illinois State,Illinois State,61.8,3.3,,,1
-2026-12-29|Kansas|New Orleans,2026-12-29,Kansas,New Orleans,Kansas,99.8,31.8,,,0
-2026-12-29|Miami|NC State,2026-12-29,Miami,NC State,Miami,77.9,8.6,,,0
-2026-12-29|Texas A&M|Prairie View A&M,2026-12-29,Texas A&M,Prairie View A&M,Texas A&M,99.0,26.1,,,0
-2026-12-29|Auburn|Morgan State,2026-12-29,Auburn,Morgan State,Auburn,99.9,33.4,,,0
-2026-12-29|Iowa|South Dakota,2026-12-29,Iowa,South Dakota,Iowa,96.3,20.1,,,0
-2026-12-29|Utah State|Pacific,2026-12-29,Utah State,Pacific,Utah State,96.5,20.2,,,0
-2026-12-29|Boise State|Lamar,2026-12-29,Boise State,Lamar,Boise State,81.8,10.2,,,0
-2026-12-29|Arizona State|Southern Illinois,2026-12-29,Arizona State,Southern Illinois,Arizona State,84.6,11.4,,,0
-2026-12-29|Bradley|Valparaiso,2026-12-29,Bradley,Valparaiso,Valparaiso,74.4,7.4,,,1
-2026-12-29|UC Irvine|Fresno State,2026-12-29,UC Irvine,Fresno State,UC Irvine,84.2,11.2,,,0
-2026-12-29|Nevada|South Dakota State,2026-12-29,Nevada,South Dakota State,Nevada,83.6,11.0,,,0
-2026-12-29|Saint Mary's|Princeton,2026-12-29,Saint Mary's,Princeton,Saint Mary's,89.0,13.8,,,0
-2026-12-29|UCLA|San Diego State,2026-12-29,UCLA,San Diego State,UCLA,75.6,7.8,,,0
-2026-12-29|Loyola Marymount|Pepperdine,2026-12-29,Loyola Marymount,Pepperdine,Pepperdine,57.7,2.2,,,1
-2026-12-29|Utah|Air Force,2026-12-29,Utah,Air Force,Utah,66.9,4.9,,,0
-2026-12-29|Alabama|Samford,2026-12-29,Alabama,Samford,Alabama,92.5,16.2,,,0
-2026-12-29|San Francisco|Yale,2026-12-29,San Francisco,Yale,San Francisco,71.0,6.2,,,0
-2026-12-30|Michigan|Toledo,2026-12-30,Michigan,Toledo,Michigan,90.8,14.9,,,0
-2026-12-30|Western Carolina|Chattanooga,2026-12-30,Western Carolina,Chattanooga,Western Carolina,59.3,2.6,,,1
-2026-12-30|Loyola Maryland|Boston University,2026-12-30,Loyola Maryland,Boston University,Boston University,86.4,12.3,,,1
-2026-12-30|Nebraska|New Haven,2026-12-30,Nebraska,New Haven,Nebraska,99.8,33.0,,,0
-2026-12-30|Notre Dame|Stanford,2026-12-30,Notre Dame,Stanford,Notre Dame,72.8,6.8,,,0
-2026-12-30|Holy Cross|Army,2026-12-30,Holy Cross,Army,Holy Cross,51.2,0.3,,,1
-2026-12-30|Rice|Temple,2026-12-30,Rice,Temple,Rice,60.5,3.0,,,1
-2026-12-30|Ohio State|Oregon,2026-12-30,Ohio State,Oregon,Ohio State,70.9,6.2,,,0
-2026-12-30|Navy|Lafayette,2026-12-30,Navy,Lafayette,Lafayette,62.1,3.5,,,1
-2026-12-30|DePaul|Seton Hall,2026-12-30,DePaul,Seton Hall,DePaul,59.6,2.7,,,1
-2026-12-30|North Carolina|California,2026-12-30,North Carolina,California,North Carolina,59.4,2.7,,,1
-2026-12-30|Lehigh|American University,2026-12-30,Lehigh,American University,American University,61.1,3.2,,,1
+2026-12-29|Villanova|Fairleigh Dickinson,2026-12-29,Villanova,Fairleigh Dickinson,Villanova,93.6,17.0,Villanova,1,0
+2026-12-29|Baylor|Mississippi Valley State,2026-12-29,Baylor,Mississippi Valley State,Baylor,99.2,27.0,Baylor,1,0
+2026-12-29|Georgia|North Florida,2026-12-29,Georgia,North Florida,Georgia,91.8,15.6,Georgia,1,0
+2026-12-29|Illinois|Seattle U,2026-12-29,Illinois,Seattle U,Illinois,97.2,21.4,Illinois,1,0
+2026-12-29|Indiana State|Drake,2026-12-29,Indiana State,Drake,Drake,62.5,3.6,Indiana State,0,1
+2026-12-29|Fairfield|Siena,2026-12-29,Fairfield,Siena,Siena,60.9,3.1,Siena,1,1
+2026-12-29|Rider|Quinnipiac,2026-12-29,Rider,Quinnipiac,Quinnipiac,55.6,1.6,Quinnipiac,1,1
+2026-12-29|Stephen F. Austin|Northwestern State,2026-12-29,Stephen F. Austin,Northwestern State,Stephen F. Austin,71.7,6.4,Northwestern State,0,0
+2026-12-29|Murray State|UIC,2026-12-29,Murray State,UIC,Murray State,90.9,14.9,Murray State,1,0
+2026-12-29|Arkansas|UT Rio Grande Valley,2026-12-29,Arkansas,UT Rio Grande Valley,Arkansas,94.2,17.6,Arkansas,1,0
+2026-12-29|Minnesota|UTSA,2026-12-29,Minnesota,UTSA,Minnesota,98.3,23.7,Minnesota,1,0
+2026-12-29|Northwestern|Chicago State,2026-12-29,Northwestern,Chicago State,Northwestern,86.0,12.1,Northwestern,1,0
+2026-12-29|Vanderbilt|Alcorn State,2026-12-29,Vanderbilt,Alcorn State,Vanderbilt,100.0,42.5,Vanderbilt,1,0
+2026-12-29|Iowa State|New Hampshire,2026-12-29,Iowa State,New Hampshire,Iowa State,99.0,25.9,Iowa State,1,0
+2026-12-29|Kansas State|Omaha,2026-12-29,Kansas State,Omaha,Kansas State,84.9,11.6,Kansas State,1,0
+2026-12-29|Texas|East Texas A&M,2026-12-29,Texas,East Texas A&M,Texas,99.5,29.1,Texas,1,0
+2026-12-29|Michigan State|Pennsylvania,2026-12-29,Michigan State,Pennsylvania,Michigan State,92.3,15.9,Michigan State,1,0
+2026-12-29|Colorado|Denver,2026-12-29,Colorado,Denver,Colorado,88.9,13.7,Colorado,1,0
+2026-12-29|TCU|Oral Roberts,2026-12-29,TCU,Oral Roberts,TCU,95.1,18.5,TCU,1,0
+2026-12-29|Evansville|Illinois State,2026-12-29,Evansville,Illinois State,Illinois State,61.8,3.3,Illinois State,1,1
+2026-12-29|Kansas|New Orleans,2026-12-29,Kansas,New Orleans,Kansas,99.8,31.8,Kansas,1,0
+2026-12-29|Miami|NC State,2026-12-29,Miami,NC State,Miami,77.9,8.6,Miami,1,0
+2026-12-29|Texas A&M|Prairie View A&M,2026-12-29,Texas A&M,Prairie View A&M,Texas A&M,99.0,26.1,Texas A&M,1,0
+2026-12-29|Auburn|Morgan State,2026-12-29,Auburn,Morgan State,Auburn,99.9,33.4,Auburn,1,0
+2026-12-29|Iowa|South Dakota,2026-12-29,Iowa,South Dakota,Iowa,96.3,20.1,Iowa,1,0
+2026-12-29|Utah State|Pacific,2026-12-29,Utah State,Pacific,Utah State,96.5,20.2,Utah State,1,0
+2026-12-29|Boise State|Lamar,2026-12-29,Boise State,Lamar,Boise State,81.8,10.2,Boise State,1,0
+2026-12-29|Arizona State|Southern Illinois,2026-12-29,Arizona State,Southern Illinois,Arizona State,84.6,11.4,Arizona State,1,0
+2026-12-29|Bradley|Valparaiso,2026-12-29,Bradley,Valparaiso,Valparaiso,74.4,7.4,Bradley,0,1
+2026-12-29|UC Irvine|Fresno State,2026-12-29,UC Irvine,Fresno State,UC Irvine,84.2,11.2,UC Irvine,1,0
+2026-12-29|Nevada|South Dakota State,2026-12-29,Nevada,South Dakota State,Nevada,83.6,11.0,Nevada,1,0
+2026-12-29|Saint Mary's|Princeton,2026-12-29,Saint Mary's,Princeton,Saint Mary's,89.0,13.8,Saint Mary's,1,0
+2026-12-29|UCLA|San Diego State,2026-12-29,UCLA,San Diego State,UCLA,75.6,7.8,UCLA,1,0
+2026-12-29|Loyola Marymount|Pepperdine,2026-12-29,Loyola Marymount,Pepperdine,Pepperdine,57.7,2.2,Loyola Marymount,0,1
+2026-12-29|Utah|Air Force,2026-12-29,Utah,Air Force,Utah,66.9,4.9,Air Force,0,0
+2026-12-29|Alabama|Samford,2026-12-29,Alabama,Samford,Alabama,92.5,16.2,Alabama,1,0
+2026-12-29|San Francisco|Yale,2026-12-29,San Francisco,Yale,San Francisco,71.0,6.2,San Francisco,1,0
+2026-12-30|Michigan|Toledo,2026-12-30,Michigan,Toledo,Michigan,90.8,14.9,Michigan,1,0
+2026-12-30|Western Carolina|Chattanooga,2026-12-30,Western Carolina,Chattanooga,Western Carolina,59.3,2.6,Western Carolina,1,1
+2026-12-30|Loyola Maryland|Boston University,2026-12-30,Loyola Maryland,Boston University,Boston University,86.4,12.3,Boston University,1,1
+2026-12-30|Nebraska|New Haven,2026-12-30,Nebraska,New Haven,Nebraska,99.8,33.0,Nebraska,1,0
+2026-12-30|Notre Dame|Stanford,2026-12-30,Notre Dame,Stanford,Notre Dame,72.8,6.8,Notre Dame,1,0
+2026-12-30|Holy Cross|Army,2026-12-30,Holy Cross,Army,Holy Cross,51.2,0.3,Army,0,1
+2026-12-30|Rice|Temple,2026-12-30,Rice,Temple,Rice,60.5,3.0,Rice,1,1
+2026-12-30|Ohio State|Oregon,2026-12-30,Ohio State,Oregon,Ohio State,70.9,6.2,Ohio State,1,0
+2026-12-30|Navy|Lafayette,2026-12-30,Navy,Lafayette,Lafayette,62.1,3.5,Navy,0,1
+2026-12-30|DePaul|Seton Hall,2026-12-30,DePaul,Seton Hall,DePaul,59.6,2.7,DePaul,1,1
+2026-12-30|North Carolina|California,2026-12-30,North Carolina,California,North Carolina,59.4,2.7,North Carolina,1,1
+2026-12-30|Lehigh|American University,2026-12-30,Lehigh,American University,American University,61.1,3.2,American University,1,1
 2026-12-30|Mercer|East Tennessee State,2026-12-30,Mercer,East Tennessee State,Mercer,57.1,2.0,,,1
 2026-12-30|Youngstown State|Northern Illinois,2026-12-30,Youngstown State,Northern Illinois,Northern Illinois,62.2,3.5,,,1
 2026-12-30|Purdue|USC,2026-12-30,Purdue,USC,USC,62.6,3.6,,,1
@@ -289,3 +289,120 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2027-01-01|Winthrop|Gardner-Webb,2027-01-01,Winthrop,Gardner-Webb,Winthrop,73.1,6.9,,,0
 2027-01-01|Marist|Canisius,2027-01-01,Marist,Canisius,Marist,85.5,11.8,,,0
 2027-01-01|Siena|Iona,2027-01-01,Siena,Iona,Siena,79.5,9.2,,,0
+2027-01-01|Radford|Presbyterian,2027-01-01,Radford,Presbyterian,Radford,56.8,1.9,,,1
+2027-01-01|Murray State|Drake,2027-01-01,Murray State,Drake,Murray State,95.8,19.4,,,0
+2027-01-01|Belmont|UIC,2027-01-01,Belmont,UIC,Belmont,56.6,1.9,,,1
+2027-01-01|Longwood|Charleston Southern,2027-01-01,Longwood,Charleston Southern,Longwood,63.3,3.8,,,0
+2027-01-01|Rider|Fairfield,2027-01-01,Rider,Fairfield,Fairfield,75.2,7.6,,,1
+2027-01-02|Morgan State|Maryland Eastern Shore,2027-01-02,Morgan State,Maryland Eastern Shore,Morgan State,66.2,4.7,,,0
+2027-01-02|Cincinnati|Texas Tech,2027-01-02,Cincinnati,Texas Tech,Cincinnati,60.0,2.8,,,1
+2027-01-02|Campbell|Towson,2027-01-02,Campbell,Towson,Campbell,56.2,1.7,,,1
+2027-01-02|Syracuse|Georgia Tech,2027-01-02,Syracuse,Georgia Tech,Syracuse,93.7,17.1,,,0
+2027-01-02|Xavier|Seton Hall,2027-01-02,Xavier,Seton Hall,Xavier,54.6,1.3,,,1
+2027-01-02|Iowa State|Arizona,2027-01-02,Iowa State,Arizona,Iowa State,53.1,0.9,,,1
+2027-01-02|UMass Lowell|New Hampshire,2027-01-02,UMass Lowell,New Hampshire,UMass Lowell,76.5,8.1,,,0
+2027-01-02|Iowa|Ohio State,2027-01-02,Iowa,Ohio State,Iowa,70.5,6.0,,,0
+2027-01-02|Purdue|Rutgers,2027-01-02,Purdue,Rutgers,Purdue,59.8,2.8,,,1
+2027-01-02|Baylor|Kansas State,2027-01-02,Baylor,Kansas State,Baylor,89.5,14.1,,,0
+2027-01-02|VCU|Duquesne,2027-01-02,VCU,Duquesne,VCU,90.3,14.6,,,0
+2027-01-02|Coastal Carolina|UL Monroe,2027-01-02,Coastal Carolina,UL Monroe,Coastal Carolina,78.2,8.7,,,0
+2027-01-02|Ole Miss|Georgia,2027-01-02,Ole Miss,Georgia,Ole Miss,83.9,11.1,,,0
+2027-01-02|NC State|Clemson,2027-01-02,NC State,Clemson,NC State,86.1,12.1,,,0
+2027-01-02|New Haven|Mercyhurst,2027-01-02,New Haven,Mercyhurst,Mercyhurst,57.4,2.1,,,1
+2027-01-02|Lafayette|Colgate,2027-01-02,Lafayette,Colgate,Colgate,60.9,3.1,,,1
+2027-01-02|App State|South Alabama,2027-01-02,App State,South Alabama,App State,86.1,12.2,,,0
+2027-01-02|Western Carolina|VMI,2027-01-02,Western Carolina,VMI,Western Carolina,66.6,4.8,,,0
+2027-01-02|The Citadel|Chattanooga,2027-01-02,The Citadel,Chattanooga,Chattanooga,62.9,3.7,,,1
+2027-01-02|Georgia State|Louisiana,2027-01-02,Georgia State,Louisiana,Georgia State,76.7,8.2,,,0
+2027-01-02|UMBC|NJIT,2027-01-02,UMBC,NJIT,UMBC,63.8,4.0,,,0
+2027-01-02|Kansas|West Virginia,2027-01-02,Kansas,West Virginia,Kansas,65.1,4.4,,,0
+2027-01-02|Stetson|UT Arlington,2027-01-02,Stetson,UT Arlington,UT Arlington,52.3,0.6,,,1
+2027-01-02|Bellarmine|West Georgia,2027-01-02,Bellarmine,West Georgia,Bellarmine,77.6,8.5,,,0
+2027-01-02|Chicago State|Central Connecticut,2027-01-02,Chicago State,Central Connecticut,Chicago State,58.4,2.4,,,1
+2027-01-02|Long Island University|Le Moyne,2027-01-02,Long Island University,Le Moyne,Long Island University,58.9,2.5,,,1
+2027-01-02|Stonehill|Wagner,2027-01-02,Stonehill,Wagner,Stonehill,74.5,7.4,,,0
+2027-01-02|Navy|Bucknell,2027-01-02,Navy,Bucknell,Bucknell,52.3,0.7,,,1
+2027-01-02|Akron|Western Michigan,2027-01-02,Akron,Western Michigan,Akron,70.7,6.1,,,0
+2027-01-02|Miami (OH)|Eastern Michigan,2027-01-02,Miami (OH),Eastern Michigan,Miami (OH),78.9,9.0,,,0
+2027-01-02|Temple|UTSA,2027-01-02,Temple,UTSA,Temple,88.3,13.3,,,0
+2027-01-02|Binghamton|Vermont,2027-01-02,Binghamton,Vermont,Vermont,54.1,1.1,,,1
+2027-01-02|Kennesaw State|Middle Tennessee,2027-01-02,Kennesaw State,Middle Tennessee,Kennesaw State,70.8,6.1,,,0
+2027-01-02|William & Mary|Elon,2027-01-02,William & Mary,Elon,William & Mary,71.6,6.4,,,0
+2027-01-02|Queens University|Eastern Kentucky,2027-01-02,Queens University,Eastern Kentucky,Queens University,80.4,9.6,,,0
+2027-01-02|UNC Greensboro|Wofford,2027-01-02,UNC Greensboro,Wofford,UNC Greensboro,61.6,3.3,,,0
+2027-01-02|Hampton|Drexel,2027-01-02,Hampton,Drexel,Drexel,62.7,3.6,,,1
+2027-01-02|Hofstra|Stony Brook,2027-01-02,Hofstra,Stony Brook,Stony Brook,62.8,3.7,,,1
+2027-01-02|Kent State|Buffalo,2027-01-02,Kent State,Buffalo,Kent State,70.1,5.9,,,0
+2027-01-02|Bowling Green|Ohio,2027-01-02,Bowling Green,Ohio,Bowling Green,56.9,1.9,,,1
+2027-01-02|Massachusetts|Ball State,2027-01-02,Massachusetts,Ball State,Massachusetts,83.7,11.0,,,0
+2027-01-02|James Madison|Troy,2027-01-02,James Madison,Troy,James Madison,91.9,15.6,,,0
+2027-01-02|Old Dominion|Louisiana Tech,2027-01-02,Old Dominion,Louisiana Tech,Old Dominion,75.2,7.6,,,0
+2027-01-02|DePaul|Providence,2027-01-02,DePaul,Providence,DePaul,69.5,5.7,,,0
+2027-01-02|Penn State|Oregon,2027-01-02,Penn State,Oregon,Penn State,51.0,0.3,,,1
+2027-01-02|Lehigh|Boston University,2027-01-02,Lehigh,Boston University,Boston University,76.1,7.9,,,1
+2027-01-02|American University|Holy Cross,2027-01-02,American University,Holy Cross,American University,92.1,15.8,,,0
+2027-01-02|Michigan|Washington,2027-01-02,Michigan,Washington,Michigan,78.9,9.0,,,0
+2027-01-02|Northern Iowa|Evansville,2027-01-02,Northern Iowa,Evansville,Northern Iowa,62.1,3.4,,,0
+2027-01-02|Norfolk State|North Carolina Central,2027-01-02,Norfolk State,North Carolina Central,Norfolk State,64.9,4.3,,,0
+2027-01-02|Pittsburgh|Miami,2027-01-02,Pittsburgh,Miami,Miami,58.6,2.4,,,1
+2027-01-02|Indiana|USC,2027-01-02,Indiana,USC,Indiana,68.0,5.2,,,0
+2027-01-02|Duke|California,2027-01-02,Duke,California,Duke,89.5,14.1,,,0
+2027-01-02|Davidson|Dayton,2027-01-02,Davidson,Dayton,Davidson,78.4,8.8,,,0
+2027-01-02|Valparaiso|Southern Illinois,2027-01-02,Valparaiso,Southern Illinois,Valparaiso,57.4,2.1,,,1
+2027-01-02|Georgia Southern|Southern Miss,2027-01-02,Georgia Southern,Southern Miss,Georgia Southern,64.5,4.2,,,0
+2027-01-02|Central Michigan|Toledo,2027-01-02,Central Michigan,Toledo,Toledo,55.2,1.5,,,1
+2027-01-02|Alabama State|Mississippi Valley State,2027-01-02,Alabama State,Mississippi Valley State,Alabama State,61.7,3.3,,,0
+2027-01-02|Wake Forest|Virginia Tech,2027-01-02,Wake Forest,Virginia Tech,Wake Forest,58.7,2.5,,,1
+2027-01-02|Florida A&M|Bethune-Cookman,2027-01-02,Florida A&M,Bethune-Cookman,Bethune-Cookman,93.1,16.6,,,1
+2027-01-02|LSU|South Carolina,2027-01-02,LSU,South Carolina,LSU,83.3,10.8,,,0
+2027-01-02|Sam Houston|Florida International,2027-01-02,Sam Houston,Florida International,Sam Houston,76.9,8.2,,,0
+2027-01-02|Nebraska|Michigan State,2027-01-02,Nebraska,Michigan State,Nebraska,66.2,4.7,,,0
+2027-01-02|George Washington|Saint Joseph's,2027-01-02,George Washington,Saint Joseph's,George Washington,82.8,10.6,,,0
+2027-01-02|Alcorn State|Jackson State,2027-01-02,Alcorn State,Jackson State,Jackson State,60.7,3.0,,,1
+2027-01-02|Boston College|North Carolina,2027-01-02,Boston College,North Carolina,Boston College,55.4,1.5,,,1
+2027-01-02|UC Riverside|UC Santa Barbara,2027-01-02,UC Riverside,UC Santa Barbara,UC Santa Barbara,81.3,9.9,,,1
+2027-01-02|Marshall|Arkansas State,2027-01-02,Marshall,Arkansas State,Marshall,58.3,2.3,,,1
+2027-01-02|Oklahoma|Kentucky,2027-01-02,Oklahoma,Kentucky,Kentucky,57.7,2.2,,,1
+2027-01-02|UAB|East Carolina,2027-01-02,UAB,East Carolina,UAB,72.6,6.7,,,0
+2027-01-02|Saint Louis|St. Bonaventure,2027-01-02,Saint Louis,St. Bonaventure,Saint Louis,75.3,7.7,,,0
+2027-01-02|Montana|Portland State,2027-01-02,Montana,Portland State,Portland State,61.9,3.4,,,1
+2027-01-02|La Salle|Fordham,2027-01-02,La Salle,Fordham,Fordham,71.4,6.3,,,1
+2027-01-02|UCF|Utah,2027-01-02,UCF,Utah,UCF,91.4,15.3,,,0
+2027-01-02|Utah Valley|Cal State Northridge,2027-01-02,Utah Valley,Cal State Northridge,Utah Valley,55.5,1.6,,,1
+2027-01-02|Bryant|Maine,2027-01-02,Bryant,Maine,Bryant,74.2,7.3,,,0
+2027-01-02|Furman|Tennessee Tech,2027-01-02,Furman,Tennessee Tech,Tennessee Tech,55.0,1.4,,,1
+2027-01-02|New Mexico State|Missouri State,2027-01-02,New Mexico State,Missouri State,New Mexico State,82.8,10.6,,,0
+2027-01-02|Charleston|North Carolina A&T,2027-01-02,Charleston,North Carolina A&T,Charleston,74.2,7.3,,,0
+2027-01-02|Arkansas|Missouri,2027-01-02,Arkansas,Missouri,Arkansas,68.3,5.3,,,0
+2027-01-02|Lindenwood|UT Martin,2027-01-02,Lindenwood,UT Martin,UT Martin,68.1,5.3,,,1
+2027-01-02|Eastern Illinois|Tennessee State,2027-01-02,Eastern Illinois,Tennessee State,Tennessee State,84.5,11.4,,,1
+2027-01-02|Rhode Island|George Mason,2027-01-02,Rhode Island,George Mason,Rhode Island,51.4,0.4,,,1
+2027-01-02|Howard|South Carolina State,2027-01-02,Howard,South Carolina State,Howard,83.0,10.7,,,0
+2027-01-02|Northwestern State|New Orleans,2027-01-02,Northwestern State,New Orleans,Northwestern State,85.2,11.7,,,0
+2027-01-02|Houston Christian|Incarnate Word,2027-01-02,Houston Christian,Incarnate Word,Houston Christian,87.9,13.1,,,0
+2027-01-02|Southeast Missouri State|Southern Indiana,2027-01-02,Southeast Missouri State,Southern Indiana,Southeast Missouri State,55.0,1.4,,,1
+2027-01-02|Western Illinois|SIU Edwardsville,2027-01-02,Western Illinois,SIU Edwardsville,SIU Edwardsville,54.0,1.1,,,1
+2027-01-02|Tarleton State|North Florida,2027-01-02,Tarleton State,North Florida,Tarleton State,64.9,4.3,,,0
+2027-01-02|Idaho|Southern Utah,2027-01-02,Idaho,Southern Utah,Idaho,86.2,12.2,,,0
+2027-01-02|Eastern Washington|Utah Tech,2027-01-02,Eastern Washington,Utah Tech,Eastern Washington,57.7,2.2,,,1
+2027-01-02|Jacksonville State|Western Kentucky,2027-01-02,Jacksonville State,Western Kentucky,Western Kentucky,71.9,6.5,,,1
+2027-01-02|Alabama A&M|Arkansas-Pine Bluff,2027-01-02,Alabama A&M,Arkansas-Pine Bluff,Alabama A&M,92.6,16.2,,,0
+2027-01-02|Samford|East Tennessee State,2027-01-02,Samford,East Tennessee State,Samford,52.5,0.7,,,1
+2027-01-02|Texas Southern|Southern,2027-01-02,Texas Southern,Southern,Texas Southern,60.5,3.0,,,1
+2027-01-02|Lipscomb|North Alabama,2027-01-02,Lipscomb,North Alabama,Lipscomb,63.2,3.8,,,0
+2027-01-02|San José State|Hawai'i,2027-01-02,San José State,Hawai'i,San José State,61.4,3.2,,,0
+2027-01-02|Loyola Maryland|Army,2027-01-02,Loyola Maryland,Army,Army,54.7,1.3,,,1
+2027-01-02|Illinois State|Indiana State,2027-01-02,Illinois State,Indiana State,Illinois State,92.1,15.8,,,0
+2027-01-02|Coppin State|Delaware State,2027-01-02,Coppin State,Delaware State,Coppin State,58.0,2.3,,,1
+2027-01-02|Stephen F. Austin|SE Louisiana,2027-01-02,Stephen F. Austin,SE Louisiana,Stephen F. Austin,83.9,11.1,,,0
+2027-01-02|UT Rio Grande Valley|Texas A&M-Corpus Christi,2027-01-02,UT Rio Grande Valley,Texas A&M-Corpus Christi,UT Rio Grande Valley,53.9,1.1,,,1
+2027-01-02|Prairie View A&M|Grambling,2027-01-02,Prairie View A&M,Grambling,Grambling,61.1,3.2,,,1
+2027-01-02|Richmond|Loyola Chicago,2027-01-02,Richmond,Loyola Chicago,Richmond,55.0,1.4,,,1
+2027-01-02|Texas|Florida,2027-01-02,Texas,Florida,Texas,66.4,4.8,,,0
+2027-01-02|East Texas A&M|Nicholls,2027-01-02,East Texas A&M,Nicholls,East Texas A&M,71.8,6.5,,,0
+2027-01-02|Idaho State|Northern Arizona,2027-01-02,Idaho State,Northern Arizona,Northern Arizona,60.6,3.0,,,1
+2027-01-02|Louisville|Stanford,2027-01-02,Louisville,Stanford,Louisville,75.9,7.9,,,0
+2027-01-02|Virginia|SMU,2027-01-02,Virginia,SMU,Virginia,81.9,10.2,,,0
+2027-01-02|Mississippi State|Alabama,2027-01-02,Mississippi State,Alabama,Mississippi State,61.2,3.2,,,0
+2027-01-02|Liberty|Delaware,2027-01-02,Liberty,Delaware,Liberty,68.2,5.3,,,0
+2027-01-02|Maryland|UCLA,2027-01-02,Maryland,UCLA,UCLA,80.0,9.4,,,1
