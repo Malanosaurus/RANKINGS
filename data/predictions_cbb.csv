@@ -244,50 +244,50 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-31|Georgia State|Southern Miss,2026-12-31,Georgia State,Southern Miss,Georgia State,81.5,10.1,Georgia State,1,0
 2026-12-31|App State|Troy,2026-12-31,App State,Troy,App State,87.1,12.7,Troy,0,0
 2026-12-31|Stony Brook|Monmouth,2026-12-31,Stony Brook,Monmouth,Stony Brook,86.2,12.2,Stony Brook,1,0
-2026-12-31|William & Mary|Drexel,2026-12-31,William & Mary,Drexel,William & Mary,78.0,8.7,,,0
-2026-12-31|Central Arkansas|Florida Gulf Coast,2026-12-31,Central Arkansas,Florida Gulf Coast,Central Arkansas,73.6,7.1,,,0
-2026-12-31|Elon|North Carolina A&T,2026-12-31,Elon,North Carolina A&T,Elon,72.5,6.7,,,0
-2026-12-31|UNC Wilmington|Campbell,2026-12-31,UNC Wilmington,Campbell,UNC Wilmington,78.3,8.8,,,0
-2026-12-31|Old Dominion|UL Monroe,2026-12-31,Old Dominion,UL Monroe,Old Dominion,94.3,17.7,,,0
-2026-12-31|James Madison|Arkansas State,2026-12-31,James Madison,Arkansas State,James Madison,70.8,6.1,,,0
-2026-12-31|Queens University|Austin Peay,2026-12-31,Queens University,Austin Peay,Queens University,75.7,7.8,,,0
-2026-12-31|Bellarmine|North Alabama,2026-12-31,Bellarmine,North Alabama,Bellarmine,77.1,8.3,,,0
-2026-12-31|Georgia Southern|Louisiana,2026-12-31,Georgia Southern,Louisiana,Georgia Southern,58.0,2.3,,,1
-2026-12-31|UT Arlington|Jacksonville,2026-12-31,UT Arlington,Jacksonville,UT Arlington,70.3,6.0,,,0
-2026-12-31|Coastal Carolina|Louisiana Tech,2026-12-31,Coastal Carolina,Louisiana Tech,Louisiana Tech,50.1,0.0,,,1
-2026-12-31|Lipscomb|West Georgia,2026-12-31,Lipscomb,West Georgia,Lipscomb,64.3,4.1,,,0
-2026-12-31|Sam Houston|Missouri State,2026-12-31,Sam Houston,Missouri State,Sam Houston,94.5,17.9,,,0
-2026-12-31|New Mexico State|Florida International,2026-12-31,New Mexico State,Florida International,New Mexico State,53.5,1.0,,,1
-2026-12-31|Marshall|South Alabama,2026-12-31,Marshall,South Alabama,Marshall,85.4,11.8,,,0
-2026-12-31|Sacramento State|Cal State Northridge,2026-12-31,Sacramento State,Cal State Northridge,Cal State Northridge,55.8,1.6,,,1
-2026-12-31|Charleston|Northeastern,2026-12-31,Charleston,Northeastern,Charleston,66.0,4.6,,,0
-2026-12-31|Utah Valley|Cal State Bakersfield,2026-12-31,Utah Valley,Cal State Bakersfield,Cal State Bakersfield,51.4,0.4,,,1
-2026-12-31|Weber State|Northern Arizona,2026-12-31,Weber State,Northern Arizona,Northern Arizona,68.0,5.2,,,1
-2026-12-31|Abilene Christian|North Florida,2026-12-31,Abilene Christian,North Florida,Abilene Christian,61.7,3.3,,,0
-2026-12-31|Montana State|Portland State,2026-12-31,Montana State,Portland State,Montana State,67.5,5.1,,,0
-2026-12-31|Eastern Illinois|Southeast Missouri State,2026-12-31,Eastern Illinois,Southeast Missouri State,Southeast Missouri State,51.7,0.5,,,1
-2026-12-31|UC Riverside|Cal Poly,2026-12-31,UC Riverside,Cal Poly,UC Riverside,52.8,0.8,,,1
-2026-12-31|Jacksonville State|Middle Tennessee,2026-12-31,Jacksonville State,Middle Tennessee,Middle Tennessee,50.2,0.1,,,1
-2026-12-31|Cal State Fullerton|UC San Diego,2026-12-31,Cal State Fullerton,UC San Diego,Cal State Fullerton,89.2,13.9,,,0
-2026-12-31|Creighton|Marquette,2026-12-31,Creighton,Marquette,Marquette,61.3,3.2,,,1
-2026-12-31|Eastern Washington|Southern Utah,2026-12-31,Eastern Washington,Southern Utah,Eastern Washington,78.1,8.7,,,0
-2026-12-31|Kennesaw State|Western Kentucky,2026-12-31,Kennesaw State,Western Kentucky,Western Kentucky,52.7,0.8,,,1
-2026-12-31|Florida Atlantic|Charlotte,2026-12-31,Florida Atlantic,Charlotte,Charlotte,65.0,4.3,,,1
-2026-12-31|Montana|Northern Colorado,2026-12-31,Montana,Northern Colorado,Montana,67.6,5.1,,,0
-2026-12-31|Long Beach State|UC Irvine,2026-12-31,Long Beach State,UC Irvine,UC Irvine,73.4,7.0,,,1
+2026-12-31|William & Mary|Drexel,2026-12-31,William & Mary,Drexel,William & Mary,78.0,8.7,William & Mary,1,0
+2026-12-31|Central Arkansas|Florida Gulf Coast,2026-12-31,Central Arkansas,Florida Gulf Coast,Central Arkansas,73.6,7.1,Florida Gulf Coast,0,0
+2026-12-31|Elon|North Carolina A&T,2026-12-31,Elon,North Carolina A&T,Elon,72.5,6.7,North Carolina A&T,0,0
+2026-12-31|UNC Wilmington|Campbell,2026-12-31,UNC Wilmington,Campbell,UNC Wilmington,78.3,8.8,UNC Wilmington,1,0
+2026-12-31|Old Dominion|UL Monroe,2026-12-31,Old Dominion,UL Monroe,Old Dominion,94.3,17.7,Old Dominion,1,0
+2026-12-31|James Madison|Arkansas State,2026-12-31,James Madison,Arkansas State,James Madison,70.8,6.1,James Madison,1,0
+2026-12-31|Queens University|Austin Peay,2026-12-31,Queens University,Austin Peay,Queens University,75.7,7.8,Queens University,1,0
+2026-12-31|Bellarmine|North Alabama,2026-12-31,Bellarmine,North Alabama,Bellarmine,77.1,8.3,North Alabama,0,0
+2026-12-31|Georgia Southern|Louisiana,2026-12-31,Georgia Southern,Louisiana,Georgia Southern,58.0,2.3,Georgia Southern,1,1
+2026-12-31|UT Arlington|Jacksonville,2026-12-31,UT Arlington,Jacksonville,UT Arlington,70.3,6.0,Jacksonville,0,0
+2026-12-31|Coastal Carolina|Louisiana Tech,2026-12-31,Coastal Carolina,Louisiana Tech,Louisiana Tech,50.1,0.0,Louisiana Tech,1,1
+2026-12-31|Lipscomb|West Georgia,2026-12-31,Lipscomb,West Georgia,Lipscomb,64.3,4.1,Lipscomb,1,0
+2026-12-31|Sam Houston|Missouri State,2026-12-31,Sam Houston,Missouri State,Sam Houston,94.5,17.9,Missouri State,0,0
+2026-12-31|New Mexico State|Florida International,2026-12-31,New Mexico State,Florida International,New Mexico State,53.5,1.0,Florida International,0,1
+2026-12-31|Marshall|South Alabama,2026-12-31,Marshall,South Alabama,Marshall,85.4,11.8,South Alabama,0,0
+2026-12-31|Sacramento State|Cal State Northridge,2026-12-31,Sacramento State,Cal State Northridge,Cal State Northridge,55.8,1.6,Cal State Northridge,1,1
+2026-12-31|Charleston|Northeastern,2026-12-31,Charleston,Northeastern,Charleston,66.0,4.6,Charleston,1,0
+2026-12-31|Utah Valley|Cal State Bakersfield,2026-12-31,Utah Valley,Cal State Bakersfield,Cal State Bakersfield,51.4,0.4,Utah Valley,0,1
+2026-12-31|Weber State|Northern Arizona,2026-12-31,Weber State,Northern Arizona,Northern Arizona,68.0,5.2,Northern Arizona,1,1
+2026-12-31|Abilene Christian|North Florida,2026-12-31,Abilene Christian,North Florida,Abilene Christian,61.7,3.3,North Florida,0,0
+2026-12-31|Montana State|Portland State,2026-12-31,Montana State,Portland State,Montana State,67.5,5.1,Montana State,1,0
+2026-12-31|Eastern Illinois|Southeast Missouri State,2026-12-31,Eastern Illinois,Southeast Missouri State,Southeast Missouri State,51.7,0.5,Southeast Missouri State,1,1
+2026-12-31|UC Riverside|Cal Poly,2026-12-31,UC Riverside,Cal Poly,UC Riverside,52.8,0.8,Cal Poly,0,1
+2026-12-31|Jacksonville State|Middle Tennessee,2026-12-31,Jacksonville State,Middle Tennessee,Middle Tennessee,50.2,0.1,Jacksonville State,0,1
+2026-12-31|Cal State Fullerton|UC San Diego,2026-12-31,Cal State Fullerton,UC San Diego,Cal State Fullerton,89.2,13.9,UC San Diego,0,0
+2026-12-31|Creighton|Marquette,2026-12-31,Creighton,Marquette,Marquette,61.3,3.2,Creighton,0,1
+2026-12-31|Eastern Washington|Southern Utah,2026-12-31,Eastern Washington,Southern Utah,Eastern Washington,78.1,8.7,Eastern Washington,1,0
+2026-12-31|Kennesaw State|Western Kentucky,2026-12-31,Kennesaw State,Western Kentucky,Western Kentucky,52.7,0.8,Western Kentucky,1,1
+2026-12-31|Florida Atlantic|Charlotte,2026-12-31,Florida Atlantic,Charlotte,Charlotte,65.0,4.3,Florida Atlantic,0,1
+2026-12-31|Montana|Northern Colorado,2026-12-31,Montana,Northern Colorado,Montana,67.6,5.1,Montana,1,0
+2026-12-31|Long Beach State|UC Irvine,2026-12-31,Long Beach State,UC Irvine,UC Irvine,73.4,7.0,UC Irvine,1,1
 2026-12-30|Massachusetts|Akron,2026-12-30,Massachusetts,Akron,Akron,62.4,3.5,Akron,1,1
-2026-12-31|Butler|UConn,2026-12-31,Butler,UConn,UConn,67.1,5.0,,,1
-2026-12-31|Gonzaga|Cornell,2026-12-31,Gonzaga,Cornell,Gonzaga,95.1,18.5,,,0
-2026-12-31|Wichita State|North Texas,2026-12-31,Wichita State,North Texas,Wichita State,86.5,12.4,,,0
-2026-12-31|Southern Indiana|Tennessee State,2026-12-31,Southern Indiana,Tennessee State,Tennessee State,70.3,6.0,,,1
-2026-12-31|Idaho|Utah Tech,2026-12-31,Idaho,Utah Tech,Idaho,69.8,5.8,,,0
-2026-12-31|California Baptist|UC Santa Barbara,2026-12-31,California Baptist,UC Santa Barbara,UC Santa Barbara,88.1,13.2,,,1
-2027-01-01|South Carolina Upstate|UNC Asheville,2027-01-01,South Carolina Upstate,UNC Asheville,South Carolina Upstate,53.8,1.1,,,1
-2027-01-01|Quinnipiac|Saint Peter's,2027-01-01,Quinnipiac,Saint Peter's,Quinnipiac,60.7,3.0,,,0
+2026-12-31|Butler|UConn,2026-12-31,Butler,UConn,UConn,67.1,5.0,UConn,1,1
+2026-12-31|Gonzaga|Cornell,2026-12-31,Gonzaga,Cornell,Gonzaga,95.1,18.5,Gonzaga,1,0
+2026-12-31|Wichita State|North Texas,2026-12-31,Wichita State,North Texas,Wichita State,86.5,12.4,Wichita State,1,0
+2026-12-31|Southern Indiana|Tennessee State,2026-12-31,Southern Indiana,Tennessee State,Tennessee State,70.3,6.0,Tennessee State,1,1
+2026-12-31|Idaho|Utah Tech,2026-12-31,Idaho,Utah Tech,Idaho,69.8,5.8,Idaho,1,0
+2026-12-31|California Baptist|UC Santa Barbara,2026-12-31,California Baptist,UC Santa Barbara,UC Santa Barbara,88.1,13.2,UC Santa Barbara,1,1
+2027-01-01|South Carolina Upstate|UNC Asheville,2027-01-01,South Carolina Upstate,UNC Asheville,South Carolina Upstate,53.8,1.1,South Carolina Upstate,1,1
+2027-01-01|Quinnipiac|Saint Peter's,2027-01-01,Quinnipiac,Saint Peter's,Quinnipiac,60.7,3.0,Quinnipiac,1,0
 2027-01-01|Sacred Heart|Niagara,2027-01-01,Sacred Heart,Niagara,Sacred Heart,60.3,2.9,,,1
-2027-01-01|Manhattan|Merrimack,2027-01-01,Manhattan,Merrimack,Merrimack,54.2,1.2,,,1
+2027-01-01|Manhattan|Merrimack,2027-01-01,Manhattan,Merrimack,Merrimack,54.2,1.2,Merrimack,1,1
 2027-01-01|Winthrop|Gardner-Webb,2027-01-01,Winthrop,Gardner-Webb,Winthrop,73.1,6.9,,,0
-2027-01-01|Marist|Canisius,2027-01-01,Marist,Canisius,Marist,85.5,11.8,,,0
+2027-01-01|Marist|Canisius,2027-01-01,Marist,Canisius,Marist,85.5,11.8,Marist,1,0
 2027-01-01|Siena|Iona,2027-01-01,Siena,Iona,Siena,79.5,9.2,,,0
 2027-01-01|Radford|Presbyterian,2027-01-01,Radford,Presbyterian,Radford,56.8,1.9,,,1
 2027-01-01|Murray State|Drake,2027-01-01,Murray State,Drake,Murray State,95.8,19.4,,,0
@@ -450,3 +450,8 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2027-01-03|Longwood|Presbyterian,2027-01-03,Longwood,Presbyterian,Longwood,60.2,2.9,,,1
 2027-01-03|Oakland|Milwaukee,2027-01-03,Oakland,Milwaukee,Oakland,56.1,1.7,,,1
 2027-01-03|Charlotte|Wichita State,2027-01-03,Charlotte,Wichita State,Wichita State,52.8,0.8,,,1
+2027-01-03|Fresno State|Washington State,2027-01-03,Fresno State,Washington State,Washington State,56.4,1.8,,,1
+2027-01-03|Radford|Charleston Southern,2027-01-03,Radford,Charleston Southern,Radford,59.9,2.8,,,1
+2027-01-03|Tulane|Rice,2027-01-03,Tulane,Rice,Tulane,51.2,0.3,,,1
+2027-01-03|Butler|St. John's,2027-01-03,Butler,St. John's,St. John's,67.4,5.0,,,1
+2027-01-03|Northwestern|Minnesota,2027-01-03,Northwestern,Minnesota,Minnesota,81.7,10.1,,,1

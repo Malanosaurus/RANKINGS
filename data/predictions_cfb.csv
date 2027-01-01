@@ -24,13 +24,14 @@ game_key,date,home,away,pred_winner,win_prob,proj_margin,actual_winner,correct,u
 2026-12-30|Kentucky|Penn State,2026-12-30,Kentucky,Penn State,Penn State,57.2,2.4,Penn State,1,0
 2026-12-30|Utah|Miami,2026-12-30,Utah,Miami,Utah,50.3,0.1,Utah,1,0
 2026-12-31|Nebraska|Florida,2026-12-31,Nebraska,Florida,Nebraska,54.4,1.5,Nebraska,1,0
-2026-12-31|UCLA|SMU,2026-12-31,UCLA,SMU,UCLA,57.1,2.4,,,0
-2026-12-31|Ole Miss|USC,2026-12-31,Ole Miss,USC,Ole Miss,52.4,0.8,,,0
-2026-12-31|Missouri|Baylor,2026-12-31,Missouri,Baylor,Missouri,51.2,0.4,,,0
-2027-01-01|Notre Dame|Iowa,2027-01-01,Notre Dame,Iowa,Notre Dame,64.2,4.9,,,0
+2026-12-31|UCLA|SMU,2026-12-31,UCLA,SMU,UCLA,57.1,2.4,UCLA,1,0
+2026-12-31|Ole Miss|USC,2026-12-31,Ole Miss,USC,Ole Miss,52.4,0.8,Ole Miss,1,0
+2026-12-31|Missouri|Baylor,2026-12-31,Missouri,Baylor,Missouri,51.2,0.4,Missouri,1,0
+2027-01-01|Notre Dame|Iowa,2027-01-01,Notre Dame,Iowa,Notre Dame,64.2,4.9,Notre Dame,1,0
 2027-01-01|Georgia|BYU,2027-01-01,Georgia,BYU,Georgia,71.4,7.6,,,0
 2027-01-01|Wake Forest|Texas,2027-01-01,Wake Forest,Texas,Wake Forest,63.4,4.6,,,0
 2027-01-02|Wisconsin|Oklahoma,2027-01-02,Wisconsin,Oklahoma,Wisconsin,53.8,1.3,,,0
 2027-01-02|Louisiana Tech|Memphis,2027-01-02,Louisiana Tech,Memphis,Louisiana Tech,50.2,0.1,,,0
 2027-01-02|North Dakota State|Ohio,2027-01-02,North Dakota State,Ohio,North Dakota State,65.8,5.5,,,0
 2027-01-02|LSU|Iowa State,2027-01-02,LSU,Iowa State,LSU,73.7,8.6,,,0
+2027-01-02|Wake Forest|Texas,2027-01-02,Wake Forest,Texas,Wake Forest,62.0,4.1,,,0
